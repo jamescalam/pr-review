@@ -5,4 +5,4 @@ An agent skill for reviewing GitHub pull requests. It posts one review with labe
 with a second model, and builds a private review page with the key diffs and three decisions: Merge,
 Send fixes or Hold.
 
-Start at [SKILL.md](SKILL.md). MIT licensed.
+Start at [pr-review/SKILL.md](pr-review/SKILL.md). MIT licensed.

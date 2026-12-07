@@ -258,6 +258,7 @@ if (open.length) page = rep(page, '<a class="kpi good"', '<a class="kpi bad"');
 if (!some(r.diagram)) page = sub(page, /\s*<!-- OPTIONAL: only when review.json has diagram.*?data-ss-id="diagram">.*?<\/div>\n  <\/div>/gs, "");
 if (!run.since_sha) page = sub(page, /\s*<!-- since_sha set: -->.*?<\/li>/g, "");
 if (!r.github_review_url) page = sub(page, /\s*<!-- github_review_url set: -->.*?<\/li>/g, "");
+if (!run.posted_as) page = sub(page, /\s*<!-- posted_as set: -->.*?<\/li>/g, "");
 
 const flags = stds.filter((s) => s.result === "flag").length;
 const blocking = fs.filter((f) => f.blocking).length;
@@ -266,7 +267,7 @@ const simple = {
   "{{pr.base}}": pr.base, "{{pr.author}}": pr.author, "{{head7}}": head7, "{{headline}}": r.headline,
   "{{run.at}}": run.at, "{{run.at as 7 Dec 2026}}": when, "{{run.reviewer}}": run.reviewer,
   "{{run.models, joined}}": run.models.join(" and "), "{{run.since_sha, 7 characters}}": (run.since_sha || "").slice(0, 7),
-  "{{github_review_url}}": r.github_review_url || "", "{{story}}": r.story,
+  "{{github_review_url}}": r.github_review_url || "", "{{story}}": r.story, "{{run.posted_as}}": run.posted_as || "",
   "{{numbers.added, 1,234}}": N(num.added), "{{numbers.removed, 1,234}}": N(num.removed),
   "{{numbers.added}}": num.added, "{{numbers.removed}}": num.removed, "{{numbers.files}}": num.files,
 "{{numbers.tests}}": num.tests || "not run", "{{numbers.ci}}": num.ci || "not run",

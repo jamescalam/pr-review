@@ -33,7 +33,7 @@ Everything a run finds goes into one `review.json` ([review.schema.json](review.
    - Each key diff: `context` first says what the code is, when it runs and who calls it, so a reader new to the file can follow. Pin each note to its `line` in the patch; `null` only for a note about the change as a whole.
    - Re-read the PR's head and base SHAs. Moved: go back to step 1.
    - Publish the page ([page.md](page.md)). It fails: stop, tell the person, post nothing on GitHub.
-   - Post every verified finding at once as ONE GitHub review, event `COMMENT` ([github.md](github.md#the-one-review-call)). Fill `github_url` and `github_review_url`, update the page, append the noise log.
+   - Post every verified finding at once as ONE GitHub review, event `COMMENT` ([github.md](github.md#the-one-review-call)): as Spacesheep's GitHub App when it reaches the repo, else as the person ([github.md](github.md#who-it-posts-as)). Fill `github_url` and `github_review_url`, update the page, append the noise log.
 7. **Follow up.** Answer comments on the page. On a new push, re-review ([github.md](github.md#re-reviews)). Act on Merge, Send fixes, Hold or a Decide line exactly as [github.md](github.md#decisions) says. After a merge, if the repo ships releases: changelog, tag and release, when asked.
 
 ## Never

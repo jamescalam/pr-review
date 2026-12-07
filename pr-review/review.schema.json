@@ -95,6 +95,14 @@
           ],
           "pattern": "^[0-9a-f]{40}$",
           "description": "The last run's head_sha on a re-review; null on a first review."
+        },
+        "posted_as": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200,
+          "description": "Who the review posted as on GitHub: the app's login, or \"you, through gh: <why>\" when the app doesn't reach the repo (github.md)."
         }
       }
     },
@@ -451,6 +459,13 @@
               "null"
             ],
             "pattern": "^https://github\\.com/"
+          },
+          "github_thread_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The comment's review thread node id, to resolve it on a re-review (github.md)."
           },
           "found_by": {
             "type": "array",

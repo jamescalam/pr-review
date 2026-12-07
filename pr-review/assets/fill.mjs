@@ -11,13 +11,23 @@ const sub = (s, re, b) => s.replace(re, () => b);
 // { too, so text holding "{{" is never taken for a slot
 const E = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;").replace(/'/g, "&#x27;").replace(/{/g, "&#123;");
+const N = (n) => Number(n).toLocaleString("en-US");
 const ORDER = { issue: 1, question: 2, suggestion: 3, nit: 4, praise: 5 };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const some = (x) => (Array.isArray(x) ? x.length > 0 : !!x && (typeof x !== "object" || Object.keys(x).length > 0));
 const by = (key) => (a, b) => { const [x, y] = [key(a), key(b)]; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; };
-const block = (page, name) => page.match(new RegExp(`<!-- COPY ${name}:.*?-->\\n(.*?)\\s*<!-- END ${name} -->`, "s"));
 const stripNum = (s) => s.replace(/^\s*\d+[.)]?\s+/, "");
 const die = (msg) => { process.stderr.write(msg + "\n"); process.exit(1); };
+// A COPY block of `text`: { at, end, tpl }. A list fills it, one copy per item.
+const block = (text, name) => {
+  const m = text.match(new RegExp(`<!-- COPY ${name}:.*?-->\\n(.*?)\\s*<!-- END ${name} -->`, "s"));
+  if (!m) die(`page.html has no COPY ${name} block`);
+  return { at: m.index, end: m.index + m[0].length, tpl: m[1] };
+};
+const fillIn = (text, name, items, render) => {
+  const b = block(text, name);
+  return text.slice(0, b.at) + items.map((it, i) => render(b.tpl, it, i)).join("\n") + text.slice(b.end);
+};
 
 const args = process.argv.slice(2);
 let reviewPath, out;
@@ -40,61 +50,46 @@ const head7 = pr.head_sha.slice(0, 7);
 const [, yy, mm, dd] = run.at.match(/^(\d{4})-(\d{2})-(\d{2})/);
 const when = `${Number(dd)} ${MONTHS[Number(mm) - 1]} ${yy}`;
 
-// repeated blocks first, while their markers are there
-const fillList = (name, items, render) => {
-  const m = block(page, name);
-  page = page.slice(0, m.index) + items.map((it, i) => render(m[1], it, i)).join("\n") + page.slice(m.index + m[0].length);
-};
-
 const diffs = [...r.key_diffs].sort(by((d) => [!d.needs_you]));
 const parts = [...new Set(diffs.map((d) => d.part))];
 const grouped = diffs.length >= 5 && parts.length >= 2;
-
-const kd = (tpl, d) => {
-  const notes = d.notes.map(stripNum);
-  let t = rep(tpl, "diff-{{id}}", "diff-" + E(d.id));
-  t = rep(t, "{{notes[0] without its number}}", E(notes[0]));
-  if (!d.needs_you) t = rep(t, ' <span class="tag you">Needs you</span>', "");
-  t = rep(t, "{{path}}", E(d.path));
-  t = rep(t, "{{patch}}", E(d.patch.replace(/^\n+|\n+$/g, "")));
-  const lis = notes.slice(1).map((n) => `        <li><span>${E(n)}</span></li>`).join("\n");
-  const ol = lis ? `<ol class="kd-notes">\n${lis}\n      </ol>` : "";
-  t = sub(t, /<ol class="kd-notes">.*?<\/ol>/gs, ol);
-  return sub(t, /\s*<!--.*?-->/gs, "");
-};
-
-const ph = block(page, "part-heading");
-page = page.slice(0, ph.index) + page.slice(ph.index + ph[0].length);
-let ordered;
-if (grouped) {
-  const order = [...parts].sort(by((p) => [!diffs.some((d) => d.needs_you && d.part === p)]));
-  ordered = order.flatMap((p) => [["h", p], ...diffs.filter((d) => d.part === p).map((d) => ["d", d])]);
-} else {
-  ordered = diffs.map((d) => ["d", d]);
-}
-const kdm = block(page, "key-diff");
-page = page.slice(0, kdm.index) + ordered.map(([k, x]) => (k === "d" ? kd(kdm[1], x) : rep(ph[1], "{{part}}", E(x)))).join("\n") + page.slice(kdm.index + kdm[0].length);
-
-const stds = [...r.standards].sort(by((s) => [s.result !== "flag"]));
-fillList("standard", stds, (tpl, s, i) => {
-  let t = rep(rep(rep(tpl, "{{n}}", String(i + 1)), "{{rule}}", E(s.rule)), "{{note}}", E(s.note));
-  if (s.result === "pass") t = rep(t, '<span class="tag flag">⚑ flag</span>', '<span class="tag pass">✓ pass</span>');
-  const where = s.path && s.line ? `<code>${E(s.path)}:${E(s.line)}</code>` : s.path ? `<code>${E(s.path)}</code>` : "Whole PR";
-  return rep(t, "<code>{{path}}:{{line}}</code>", where);
-});
-
 const fs = [...r.findings].sort(by((f) => [!f.blocking, ORDER[f.label] ?? 9]));
-const small = fs.filter((f) => ["suggestion", "nit", "praise"].includes(f.label) && !f.blocking);
-const fold = small.length > 5;
-const mainFs = fs.filter((f) => !(fold && small.includes(f)));
 
+// The lines a patch shows, by side: a finding on one of them sits inside that key diff.
+const shown = (patch) => {
+  const right = new Set(), left = new Set();
+  let o = 0, n = 0, hunk = false;
+  for (const line of patch.split("\n")) {
+    const m = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/);
+    if (m) { o = +m[1]; n = +m[2]; hunk = true; continue; }
+    if (!hunk || line.startsWith("\\")) continue;
+    if (line[0] === "+") right.add(n++);
+    else if (line[0] === "-") left.add(o++);
+    else { right.add(n++); left.add(o++); }
+  }
+  return { RIGHT: right, LEFT: left };
+};
+const inlineOf = new Map(); // finding id → key diff id, the first diff on the page that shows its line
+const inDiff = new Map(diffs.map((d) => [d.id, []]));
+for (const d of diffs) {
+  const lines = shown(d.patch);
+  for (const f of fs) {
+    if (inlineOf.has(f.id) || f.path !== d.path || !f.line || !lines[f.side === "LEFT" ? "LEFT" : "RIGHT"].has(f.line)) continue;
+    inlineOf.set(f.id, d.id);
+    inDiff.get(d.id).push(f);
+  }
+}
+
+// One finding, as a card in the list or a review comment inside its diff (the same words either way).
 const fnd = (tpl, f) => {
-  let t = rep(tpl, "find-{{id}}", "find-" + E(f.id));
+  let t = rep(rep(tpl, "find-{{id}}", "find-" + E(f.id)), "find-{{fid}}", "find-" + E(f.id));
   if (!f.blocking) {
-    t = rep(rep(t, 'class="card finding is-block"', 'class="card finding"'), '<span class="tag block">{{label}} · blocking</span>', '<span class="tag">{{label}}</span>');
+    t = rep(rep(t, ' is-block"', '"'), '<span class="tag block">{{label}} · blocking</span>', '<span class="tag">{{label}}</span>');
   }
   t = rep(t, "{{label}}", E(f.label));
-  t = rep(t, "{{path}}:{{line}}", E(f.path) + (f.line ? `:${f.line}` : ""));
+  t = rep(t, "{{path}}:{{line}}", f.path ? E(f.path) + (f.line ? `:${f.line}` : "") : "Whole PR");
+  if (f.side === "LEFT") t = rep(t, 'data-line="', 'data-side="LEFT" data-line="');
+  t = rep(t, "{{line}}", E(f.line));
   t = rep(t, "{{body}}", E(f.body));
   t = f.rule ? rep(t, "{{rule}}", E(f.rule)) : rep(t, "{{rule}} · ", "");
   t = rep(t, "{{found_by}}", E((some(f.found_by) ? f.found_by : [f.source]).join(" and ")));
@@ -105,11 +100,101 @@ const fnd = (tpl, f) => {
   return t;
 };
 
-const fm = block(page, "finding");
-page = page.slice(0, fm.index) + mainFs.map((f) => fnd(fm[1], f)).join("\n") + page.slice(fm.index + fm[0].length);
+// The file map: the files this review points at (a key diff or a finding), else the biggest.
+const files = r.files.map((f) => ({ ...f, size: f.added + f.removed }));
+const pointed = files.filter((f) => diffs.some((d) => d.path === f.path) || fs.some((x) => x.path === f.path))
+  .sort(by((f) => [f.path]));
+const bySize = by((f) => [-f.size, f.path]);
+const mapShown = pointed.length ? pointed : [...files].sort(bySize).slice(0, 8);
+const mapRest = files.filter((f) => !mapShown.includes(f)).sort(bySize);
+const mapRow = (tpl, f) => {
+  const cut = f.path.lastIndexOf("/");
+  let t = cut < 0 ? rep(tpl, '<span class="dir">{{dir}}/</span>', "") : rep(tpl, "{{dir}}", E(f.path.slice(0, cut)));
+  t = rep(t, "{{name}}", E(f.path.slice(cut + 1)));
+  const blk = fs.filter((x) => x.path === f.path && x.blocking), oth = fs.filter((x) => x.path === f.path && !x.blocking);
+  const kd = diffs.find((d) => d.path === f.path);
+  t = blk.length ? rep(rep(t, "{{first blocking id}}", E(blk[0].id)), "{{n}} blocking", `${blk.length} blocking`)
+    : rep(t, '<a class="mk block" href="#find-{{first blocking id}}">{{n}} blocking</a>', "");
+  t = oth.length ? rep(rep(t, "{{first other id}}", E(oth[0].id)), "{{n}} findings", `${oth.length} finding${oth.length > 1 ? "s" : ""}`)
+    : rep(t, '<a class="mk" href="#find-{{first other id}}">{{n}} findings</a>', "");
+  t = kd ? rep(t, "{{first key diff id}}", E(kd.id)) : rep(t, '<a class="mk kd" href="#diff-{{first key diff id}}">Change ↓</a>', "");
+  t = rep(rep(t, "{{added, 1,234}}", N(f.added)), "{{removed, 1,234}}", N(f.removed));
+  return rep(rep(t, "{{added}}", String(f.added)), "{{removed}}", String(f.removed));
+};
+{
+  const b = block(page, "map-file");
+  const row = b.tpl;
+  page = page.slice(0, b.at) + mapShown.map((f) => mapRow(row, f)).join("\n") + page.slice(b.end);
+  if (mapRest.length) {
+    page = rep(page, '{{n}} more files</summary>\n      <ul class="files"></ul>',
+      `${mapRest.length} more files</summary>\n      <ul class="files">\n` + mapRest.map((f) => mapRow(row, f)).join("\n") + "\n      </ul>");
+  } else {
+    page = sub(page, /\s*<!-- More files than shown.*?<\/details>/s, "");
+  }
+  const caption = pointed.length ? `the ${pointed.length} file${pointed.length > 1 ? "s" : ""} this review points at, of ${files.length}`
+    : files.length > mapShown.length ? `the ${mapShown.length} with the most lines changed, of ${files.length}` : `all ${files.length} file${files.length > 1 ? "s" : ""}`;
+  page = rep(page, "{{map caption}}", E(caption));
+}
+
+// Key diffs: title, context, the patch, its findings under their lines, its notes pinned to theirs.
+const kd = (tpl, d) => {
+  let t = fillIn(tpl, "inline-finding", inDiff.get(d.id), (x, f) => fnd(x, f));
+  t = fillIn(t, "note", d.notes, (x, note, i) => {
+    let li = rep(rep(x, "note-{{id}}-{{n}}", `note-${E(d.id)}-${i + 1}`), "{{text}}", E(stripNum(note.text)));
+    if (note.line == null) return rep(li, ' data-line="{{line}}"', "");
+    if (note.side === "LEFT") li = rep(li, 'data-line="', 'data-side="LEFT" data-line="');
+    return rep(li, "{{line}}", E(note.line));
+  });
+  t = rep(t, "diff-{{id}}", "diff-" + E(d.id));
+  t = rep(t, "{{title}}", E(d.title));
+  if (!d.needs_you) t = rep(t, ' <span class="tag you">Needs you</span>', "");
+  t = rep(t, "{{context}}", E(d.context));
+  t = rep(t, "{{path}}", E(d.path));
+  t = rep(t, "{{patch}}", E(d.patch.replace(/^\n+|\n+$/g, "")));
+  return sub(t, /\s*<!--.*?-->/gs, "");
+};
+
+{
+  const ph = block(page, "part-heading");
+  page = page.slice(0, ph.at) + page.slice(ph.end);
+  const ordered = grouped
+    ? [...parts].sort(by((p) => [!diffs.some((d) => d.needs_you && d.part === p)]))
+      .flatMap((p) => [["h", p], ...diffs.filter((d) => d.part === p).map((d) => ["d", d])])
+    : diffs.map((d) => ["d", d]);
+  const b = block(page, "key-diff");
+  page = page.slice(0, b.at) + ordered.map(([k, x]) => (k === "d" ? kd(b.tpl, x) : rep(ph.tpl, "{{part}}", E(x)))).join("\n") + page.slice(b.end);
+}
+
+const stds = [...r.standards].sort(by((s) => [s.result !== "flag"]));
+page = fillIn(page, "standard", stds, (tpl, s, i) => {
+  let t = rep(rep(rep(tpl, "{{n}}", String(i + 1)), "{{rule}}", E(s.rule)), "{{note}}", E(s.note));
+  if (s.result === "pass") t = rep(t, '<span class="tag flag">⚑ flag</span>', '<span class="tag pass">✓ pass</span>');
+  const where = s.path && s.line ? `<code>${E(s.path)}:${E(s.line)}</code>` : s.path ? `<code>${E(s.path)}</code>` : "Whole PR";
+  return rep(t, "<code>{{path}}:{{line}}</code>", where);
+});
+
+// Findings: those inside a key diff as jump links, the rest as cards.
+const inline = fs.filter((f) => inlineOf.has(f.id));
+const rest = fs.filter((f) => !inlineOf.has(f.id));
+if (inline.length) {
+  page = fillIn(page, "jump", inline, (tpl, f) => {
+    let t = rep(tpl, "find-{{id}}", "find-" + E(f.id));
+    if (!f.blocking) t = rep(t, '<span class="tag block">{{label}} · blocking</span>', '<span class="tag">{{label}}</span>');
+    return rep(rep(t, "{{label}}", E(f.label)), "{{path}}:{{line}}", E(f.path) + `:${f.line}`);
+  });
+  page = rep(page, "{{inline count}} of them", `${inline.length} of them`);
+  page = sub(page, /\s*<!-- OPTIONAL: only when findings sit inside.*?-->/s, "");
+  page = sub(page, /\s*<!-- END inline-list -->/, "");
+} else {
+  page = sub(page, /\s*<!-- OPTIONAL: only when findings sit inside.*?<!-- END inline-list -->/s, "");
+}
+const small = rest.filter((f) => ["suggestion", "nit", "praise"].includes(f.label) && !f.blocking);
+const fold = small.length > 5;
+const fb = block(page, "finding");
+page = page.slice(0, fb.at) + rest.filter((f) => !(fold && small.includes(f))).map((f) => fnd(fb.tpl, f)).join("\n") + page.slice(fb.end);
 if (fold) {
-  page = rep(page, '{{n}} suggestions, nits and praise</summary>\n    <div class="findings" role="list"></div>',
-    `${small.length} suggestions, nits and praise</summary>\n    <div class="findings" role="list">\n` + small.map((f) => fnd(fm[1], f)).join("\n") + "\n    </div>");
+  page = rep(page, "{{n}} suggestions, nits and praise</summary>\n    <div class=\"findings\" role=\"list\"></div>",
+    `${small.length} suggestions, nits and praise</summary>\n    <div class="findings" role="list">\n` + small.map((f) => fnd(fb.tpl, f)).join("\n") + "\n    </div>");
 } else {
   page = sub(page, /\s*<!-- More than 5 suggestions.*?<\/details>/gs, "");
 }
@@ -117,7 +202,7 @@ if (fold) {
 // where the two models differed
 const dis = r.disagreements || [];
 if (some(dis)) {
-  fillList("disagreement", dis, (t, d) => rep(rep(rep(t, "{{finding}}", d.finding ? "Finding " + E(d.finding) : "A dropped finding"),
+  page = fillIn(page, "disagreement", dis, (t, d) => rep(rep(rep(t, "{{finding}}", d.finding ? "Finding " + E(d.finding) : "A dropped finding"),
     "{{said}}", E(d.said)), "{{outcome}}", E(d.outcome)));
   page = rep(page, "{{disagreements, count}}", String(dis.length));
 } else {
@@ -127,14 +212,14 @@ if (some(dis)) {
 // a proposed split
 const sp = r.split;
 if (some(sp)) {
-  fillList("split-part", sp.parts, (t, s) => rep(rep(t, "{{title}}", E(s.title)), "{{paths}}", s.paths.map((x) => `<code>${E(x)}</code>`).join(", ")));
+  page = fillIn(page, "split-part", sp.parts, (t, s) => rep(rep(t, "{{title}}", E(s.title)), "{{paths}}", s.paths.map((x) => `<code>${E(x)}</code>`).join(", ")));
   page = rep(rep(page, "{{split.parts, count}}", String(sp.parts.length)), "{{split.why}}", E(sp.why));
   page = sub(page, /\s*<!-- OPTIONAL: only when review.json has split.*?-->/g, "");
 } else {
   page = sub(page, /\s*<!-- OPTIONAL: only when review.json has split.*?<!-- END split -->/gs, "");
 }
 
-fillList("not-checked", some(r.not_checked) ? r.not_checked : ["Nothing left out."], (t, s) => rep(t, "{{not_checked[i]}}", E(s)));
+page = fillIn(page, "not-checked", some(r.not_checked) ? r.not_checked : ["Nothing left out."], (t, s) => rep(t, "{{not_checked[i]}}", E(s)));
 
 // the verdict
 const v = r.verdict;
@@ -143,9 +228,9 @@ page = rep(rep(page, 'class="decide v-merge"', `class="decide v-${v}"`), '<span 
 page = rep(page, '<button type="button" class="pick" data-ss-say="Merge', '<button type="button" data-ss-say="Merge');
 const word = { merge: "Merge", fix: "Send fixes", hold: "Hold" }[v];
 page = repOnce(page, `<button type="button" data-ss-say="${word} `, `<button type="button" class="pick" data-ss-say="${word} `);
-if (num.blocking) page = rep(page, '<div class="kpi good"><div class="v">{{numbers.blocking}}', '<div class="kpi bad"><div class="v">{{numbers.blocking}}');
+if (num.blocking) page = rep(page, '<a class="kpi good" href="#findings">', '<a class="kpi bad" href="#findings">');
 
-if (!some(r.diagram)) page = sub(page, /\s*<!-- OPTIONAL: only when.*?data-ss-id="diagram">.*?<\/div>\n  <\/div>/gs, "");
+if (!some(r.diagram)) page = sub(page, /\s*<!-- OPTIONAL: only when review.json has diagram.*?data-ss-id="diagram">.*?<\/div>\n  <\/div>/gs, "");
 if (!run.since_sha) page = sub(page, /\s*<!-- since_sha set: -->.*?<\/li>/g, "");
 if (!r.github_review_url) page = sub(page, /\s*<!-- github_review_url set: -->.*?<\/li>/g, "");
 
@@ -157,6 +242,7 @@ const simple = {
   "{{run.at}}": run.at, "{{run.at as 7 Dec 2026}}": when, "{{run.reviewer}}": run.reviewer,
   "{{run.models, joined}}": run.models.join(" and "), "{{run.since_sha, 7 characters}}": (run.since_sha || "").slice(0, 7),
   "{{github_review_url}}": r.github_review_url || "", "{{story}}": r.story,
+  "{{numbers.added, 1,234}}": N(num.added), "{{numbers.removed, 1,234}}": N(num.removed),
   "{{numbers.added}}": num.added, "{{numbers.removed}}": num.removed, "{{numbers.files}}": num.files,
   "{{numbers.blocking}}": num.blocking, "{{numbers.tests}}": num.tests || "not run", "{{numbers.ci}}": num.ci || "not run",
 };
@@ -172,4 +258,4 @@ for (const [k, val] of Object.entries(simple)) page = rep(page, k, E(val));
 const left = page.replace(/<!--.*?-->/gs, "").match(/\{\{[^}]*\}\}/g);
 if (left) die(`unfilled: ${JSON.stringify(left)}`);
 writeFileSync(out, page);
-console.log(`wrote ${out}: ${diffs.length} diffs, ${fs.length} findings (${blocking} blocking), ${stds.length} standards`);
+console.log(`wrote ${out}: ${diffs.length} diffs (${inline.length} findings inside them), ${fs.length} findings (${blocking} blocking), ${files.length} files (${mapShown.length} on the map), ${stds.length} standards`);

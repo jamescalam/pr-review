@@ -28,7 +28,8 @@ Everything a run finds goes into one `review.json` ([review.schema.json](review.
 6. **Publish**, only after step 5.
    - A live secret in the diff: hold everything, tell the person where it is so they can revoke it, and post nothing until they say ([rules.md](rules.md)).
    - Verdict: `hold` if a finding needs the person's judgement, else `fix` if any finding is blocking, else `merge`.
-   - Words for the page: `story` 60 words at most, each sentence 25 or fewer; `headline`, `part` and each key diff's first note in plain words, no file, function or class names.
+   - Words for the page: `headline` 60 characters at most (about 8 words); `story` 60 words at most, each sentence 25 or fewer; `headline`, `part` and each key diff's `title` in plain words, no file, function or class names.
+   - Each key diff: `context` first says what the code is, when it runs and who calls it, so a reader new to the file can follow. Pin each note to its `line` in the patch; `null` only for a note about the change as a whole.
    - Re-read the PR's head and base SHAs. Moved: go back to step 1.
    - Publish the page ([page.md](page.md)). It fails: stop, tell the person, post nothing on GitHub.
    - Post every verified finding at once as ONE GitHub review, event `COMMENT` ([github.md](github.md#the-one-review-call)). Fill `github_url` and `github_review_url`, update the page, append the noise log.

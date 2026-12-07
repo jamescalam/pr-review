@@ -10,6 +10,7 @@
     "headline",
     "numbers",
     "story",
+    "files",
     "key_diffs",
     "standards",
     "findings",
@@ -106,7 +107,9 @@
     },
     "headline": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "The page's title: the change and its biggest risk in plain words, 60 characters at most (about 8 words). No file, function or class names."
     },
     "numbers": {
       "type": "object",
@@ -214,6 +217,34 @@
         }
       }
     },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Every changed file with its line counts, from `gh pr view --json files` (additions, deletions). The page's file map is drawn from it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "added",
+          "removed"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "added": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "removed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
     "key_diffs": {
       "type": "array",
       "items": {
@@ -224,6 +255,8 @@
           "part",
           "path",
           "needs_you",
+          "title",
+          "context",
           "patch",
           "notes"
         ],
@@ -241,17 +274,57 @@
           "needs_you": {
             "type": "boolean"
           },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70,
+            "description": "The change's heading: what it does or risks, in plain words. No file, function or class names."
+          },
+          "context": {
+            "type": "string",
+            "minLength": 1,
+            "description": "One or two sentences a reader needs before the code: what this code is, when it runs and who calls it. Code names are fine here.",
+            "not": {
+              "pattern": "^\\s*(?:\\S+\\s+){45}\\S+"
+            }
+          },
           "patch": {
             "type": "string",
             "pattern": "^@@"
           },
           "notes": {
             "type": "array",
-            "items": {
-              "type": "string"
-            },
             "minItems": 1,
-            "description": "The first note is the diff's heading: plain words, no file, function or class names."
+            "description": "What to see in the code, in reading order. Each is pinned to the line it is about, so the page numbers that line.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "line",
+                "text"
+              ],
+              "properties": {
+                "line": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "description": "The line in the patch the note is about: a new-file line number, or the old-file one with side LEFT. null: the change as a whole."
+                },
+                "side": {
+                  "enum": [
+                    "RIGHT",
+                    "LEFT"
+                  ],
+                  "description": "LEFT only for a removed line. Default RIGHT."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
           }
         }
       }

@@ -325,8 +325,27 @@
                 }
               }
             }
+          },
+          "choices": {
+            "$ref": "#/$defs/choices"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "needs_you": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "choices"
+              ]
+            }
+          }
+        ]
       }
     },
     "standards": {
@@ -465,6 +484,9 @@
               "RIGHT",
               "LEFT"
             ]
+          },
+          "choices": {
+            "$ref": "#/$defs/choices"
           }
         },
         "allOf": [
@@ -519,6 +541,20 @@
                   "type": "string"
                 }
               }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "blocking": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "choices"
+              ]
             }
           }
         ],
@@ -581,6 +617,55 @@
         "null"
       ],
       "pattern": "^https://github\\.com/"
+    },
+    "decisions": {
+      "type": "object",
+      "description": "The person's decision on each item, by its id (f1, d2): the words after the colon of their Decide line. The page marks it and counts them.",
+      "propertyNames": {
+        "pattern": "^[fd][0-9]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      }
+    }
+  },
+  "$defs": {
+    "choices": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question",
+        "options",
+        "pick"
+      ],
+      "description": "The decision this item asks of the person, as a short question and 2 or 3 ways forward. The page adds Can wait, Not an issue and Your own.",
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90,
+          "description": "One plain question, no code names."
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "description": "Each a fix or a way forward, as a short instruction."
+        },
+        "pick": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "The index of the option you'd choose."
+        }
+      }
     }
   }
 }

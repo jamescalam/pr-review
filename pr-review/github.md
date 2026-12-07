@@ -95,13 +95,14 @@ Before Merge or Send fixes, check both, as page.md §6 says:
 1. The decision's head SHA is the PR's head now (`headRefOid`). If not, the page is stale: say so, re-review, and never act on the old decision.
 2. The page is private to its owner, shared with no one. If it isn't, or you can't tell, confirm in the chat first (the action, the PR, its head) and act only on a yes there.
 
-Hold needs neither check.
+Hold and Decide need neither check; a Decide line's head must still match.
 
 | Decision | Do |
 |---|---|
 | **Merge** | Re-read: `gh pr view {n} -R {o}/{r} --json headRefOid,mergeStateStatus,reviewDecision,statusCheckRollup`. Stop and say why if the head moved, any check is failing, pending or missing, or `comments-cleared` isn't met. Else `gh pr merge {n} -R {o}/{r} --match-head-commit {head_sha}` with the repo's merge method (`--squash`, `--merge` or `--rebase`). |
-| **Send fixes** | Check the head is still the reviewed one and each blocking finding is still open. Then one review: `commit_id` the head SHA, event `REQUEST_CHANGES`, its body listing each blocking finding with its comment's link. |
+| **Send fixes** | Check the head is still the reviewed one and each blocking finding is still open. Then one review: `commit_id` the head SHA, event `REQUEST_CHANGES`, its body listing each blocking finding with its comment's link and the fix decided (`decisions`; none: the option at `choices.pick`). Leave out those decided Can wait (their threads stay open) and Not an issue (reply so on its thread and resolve it). |
 | **Hold** | Nothing on GitHub. Note it on the page. |
+| **Decide** | Nothing on GitHub. Record it in `decisions`, deploy the same page again, answer in one line ([page.md §6](page.md#6-how-the-buttons-reach-you)). |
 
 ## Noise log
 

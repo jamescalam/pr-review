@@ -44,6 +44,20 @@ const links = [r.pr.url, r.github_review_url, ...r.findings.map((f) => f.github_
 const bad = links.filter((u) => u && !String(u).startsWith("https://github.com/"));
 if (bad.length) die(`fill.mjs: links must start with https://github.com/ (validate review.json first): ${JSON.stringify(bad)}`);
 let page = readFileSync(new URL("../page.html", import.meta.url), "utf8");
+// The choice block, written once in the finding card; each item that needs you gets one where page.html says CHOICE.
+const cb = block(page, "choice"), CHOICE = cb.tpl;
+page = page.slice(0, cb.at) + "<!-- CHOICE -->" + page.slice(cb.end);
+const decisions = r.decisions || {};
+const choice = (c, id) => {
+  if (!c) return "";
+  const d = decisions[id];
+  let t = fillIn(CHOICE, "option", c.options, (x, o, i) => rep(i === c.pick ? x : rep(x, 'class="opt pick"', 'class="opt"'), "{{text}}", E(o)));
+  t = rep(rep(t, "{{cid}}", E(id)), "{{question}}", E(c.question));
+  if (!d) return sub(t, /\s*<!-- decisions\[cid\] set: -->.*?<\/p>/, "");
+  const m = `aria-pressed="false">${E(d)}</button>`;
+  t = t.includes(m) ? rep(t, m, `aria-pressed="true">${E(d)}</button>`) : rep(t, 'aria-pressed="false">Your own…', 'aria-pressed="true">Your own…');
+  return rep(rep(t, "<!-- decisions[cid] set: -->", ""), "{{decision}}", E(d));
+};
 const { pr, run, numbers: num } = r;
 const head7 = pr.head_sha.slice(0, 7);
 // The day as written in run.at, in its own offset, as "7 Dec 2026".
@@ -84,8 +98,9 @@ for (const d of diffs) {
 const fnd = (tpl, f) => {
   let t = rep(rep(tpl, "find-{{id}}", "find-" + E(f.id)), "find-{{fid}}", "find-" + E(f.id));
   if (!f.blocking) {
-    t = rep(rep(t, ' is-block"', '"'), '<span class="tag block">{{label}} · blocking</span>', '<span class="tag">{{label}}</span>');
+    t = rep(rep(t, ' is-block"', '"'), '<span class="tag you">Needs you</span>', "");
   }
+  t = rep(t, "<!-- CHOICE -->", f.blocking ? choice(f.choices, f.id) : "");
   t = rep(t, "{{label}}", E(f.label));
   t = rep(t, "{{path}}:{{line}}", f.path ? E(f.path) + (f.line ? `:${f.line}` : "") : "Whole PR");
   if (f.side === "LEFT") t = rep(t, 'data-line="', 'data-side="LEFT" data-line="');
@@ -113,8 +128,8 @@ const mapRow = (tpl, f) => {
   t = rep(t, "{{name}}", E(f.path.slice(cut + 1)));
   const blk = fs.filter((x) => x.path === f.path && x.blocking), oth = fs.filter((x) => x.path === f.path && !x.blocking);
   const kd = diffs.find((d) => d.path === f.path);
-  t = blk.length ? rep(rep(t, "{{first blocking id}}", E(blk[0].id)), "{{n}} blocking", `${blk.length} blocking`)
-    : rep(t, '<a class="mk block" href="#find-{{first blocking id}}">{{n}} blocking</a>', "");
+  t = blk.length ? rep(rep(t, "{{first blocking id}}", E(blk[0].id)), "{{n}} need you", `${blk.length} need${blk.length > 1 ? "" : "s"} you`)
+    : rep(t, '<a class="mk you" href="#find-{{first blocking id}}">{{n}} need you</a>', "");
   t = oth.length ? rep(rep(t, "{{first other id}}", E(oth[0].id)), "{{n}} findings", `${oth.length} finding${oth.length > 1 ? "s" : ""}`)
     : rep(t, '<a class="mk" href="#find-{{first other id}}">{{n}} findings</a>', "");
   t = kd ? rep(t, "{{first key diff id}}", E(kd.id)) : rep(t, '<a class="mk kd" href="#diff-{{first key diff id}}">Change ↓</a>', "");
@@ -148,6 +163,7 @@ const kd = (tpl, d) => {
   t = rep(t, "diff-{{id}}", "diff-" + E(d.id));
   t = rep(t, "{{title}}", E(d.title));
   if (!d.needs_you) t = rep(t, ' <span class="tag you">Needs you</span>', "");
+  t = sub(t, /<!-- CHOICE:.*?-->/s, d.needs_you ? choice(d.choices, d.id) : "");
   t = rep(t, "{{context}}", E(d.context));
   t = rep(t, "{{path}}", E(d.path));
   t = rep(t, "{{patch}}", E(d.patch.replace(/^\n+|\n+$/g, "")));
@@ -179,7 +195,7 @@ const rest = fs.filter((f) => !inlineOf.has(f.id));
 if (inline.length) {
   page = fillIn(page, "jump", inline, (tpl, f) => {
     let t = rep(tpl, "find-{{id}}", "find-" + E(f.id));
-    if (!f.blocking) t = rep(t, '<span class="tag block">{{label}} · blocking</span>', '<span class="tag">{{label}}</span>');
+    if (!f.blocking) t = rep(t, '<span class="tag you">Needs you</span>', "");
     return rep(rep(t, "{{label}}", E(f.label)), "{{path}}:{{line}}", E(f.path) + `:${f.line}`);
   });
   page = rep(page, "{{inline count}} of them", `${inline.length} of them`);
@@ -228,7 +244,16 @@ page = rep(rep(page, 'class="decide v-merge"', `class="decide v-${v}"`), '<span 
 page = rep(page, '<button type="button" class="pick" data-ss-say="Merge', '<button type="button" data-ss-say="Merge');
 const word = { merge: "Merge", fix: "Send fixes", hold: "Hold" }[v];
 page = repOnce(page, `<button type="button" data-ss-say="${word} `, `<button type="button" class="pick" data-ss-say="${word} `);
-if (num.blocking) page = rep(page, '<a class="kpi good" href="#findings">', '<a class="kpi bad" href="#findings">');
+// What needs a decision, in page order: decided ones count, the first open one is the link.
+const asks = [...diffs.filter((d) => d.needs_you && d.choices).map((d) => ["diff-" + d.id, d.id]),
+  ...fs.filter((f) => f.blocking && f.choices).map((f) => ["find-" + f.id, f.id])];
+const open = asks.filter(([, id]) => !decisions[id]);
+if (asks.length) {
+  page = rep(rep(page, "{{decided}} of {{count}} decided", `${asks.length - open.length} of ${asks.length} decided`), "{{first open}}", E((open[0] || asks[0])[0]));
+  page = sub(page, /\s*<!-- OPTIONAL: only when an item needs you.*?-->/s, "");
+} else page = sub(rep(page, "{{first open}}", "findings"), /\s*<!-- OPTIONAL: only when an item needs you.*?<\/p>/s, "");
+page = rep(page, "{{open}}", String(open.length));
+if (open.length) page = rep(page, '<a class="kpi good"', '<a class="kpi bad"');
 
 if (!some(r.diagram)) page = sub(page, /\s*<!-- OPTIONAL: only when review.json has diagram.*?data-ss-id="diagram">.*?<\/div>\n  <\/div>/gs, "");
 if (!run.since_sha) page = sub(page, /\s*<!-- since_sha set: -->.*?<\/li>/g, "");
@@ -244,7 +269,7 @@ const simple = {
   "{{github_review_url}}": r.github_review_url || "", "{{story}}": r.story,
   "{{numbers.added, 1,234}}": N(num.added), "{{numbers.removed, 1,234}}": N(num.removed),
   "{{numbers.added}}": num.added, "{{numbers.removed}}": num.removed, "{{numbers.files}}": num.files,
-  "{{numbers.blocking}}": num.blocking, "{{numbers.tests}}": num.tests || "not run", "{{numbers.ci}}": num.ci || "not run",
+"{{numbers.tests}}": num.tests || "not run", "{{numbers.ci}}": num.ci || "not run",
 };
 if (some(r.diagram)) {
   const { before, after } = r.diagram;
@@ -253,9 +278,9 @@ if (some(r.diagram)) {
 }
 page = rep(page, "{{count}} changes to read", `${diffs.length} changes to read`);
 page = rep(page, "{{flags}} of {{count}} standards", `${flags} of ${stds.length} standards`);
-page = rep(page, "{{blocking}} blocking of {{count}} findings", `${blocking} blocking of ${fs.length} findings`);
+page = rep(page, "{{count}} findings, {{blocking}} need you", `${fs.length} findings, ${blocking} need you`);
 for (const [k, val] of Object.entries(simple)) page = rep(page, k, E(val));
 const left = page.replace(/<!--.*?-->/gs, "").match(/\{\{[^}]*\}\}/g);
 if (left) die(`unfilled: ${JSON.stringify(left)}`);
 writeFileSync(out, page);
-console.log(`wrote ${out}: ${diffs.length} diffs (${inline.length} findings inside them), ${fs.length} findings (${blocking} blocking), ${files.length} files (${mapShown.length} on the map), ${stds.length} standards`);
+console.log(`wrote ${out}: ${diffs.length} diffs (${inline.length} findings inside them), ${fs.length} findings (${blocking} need you), ${asks.length - open.length} of ${asks.length} decided, ${files.length} files (${mapShown.length} on the map), ${stds.length} standards`);

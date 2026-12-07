@@ -14,8 +14,8 @@
   - Keep every data-ss-id and id unique: a copied block takes its item's id (d1, f3).
   The look is GitHub's by default. Every colour, font and radius is a token in :root: a person's
   design system replaces the tokens, nothing else.
-  The three buttons carry data-ss-say: in Spacesheep, a tap sends that line to the page's session
-  chat, which reaches the reviewing agent. Opened outside Spacesheep, a tap copies the line.
+  The three buttons, and each decision's, carry data-ss-say: in Spacesheep, a tap sends that line to
+  the page's session chat, which reaches the reviewing agent. Opened outside Spacesheep, a tap copies the line.
   Nothing here draws over or hides Spacesheep's own controls (comments, edit, versions, chat).
 -->
 <style>
@@ -105,15 +105,14 @@ ul.files>li.file:first-child{border-top:0}
 .fmarks{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .fnum{font-family:var(--mono);white-space:nowrap;text-align:right}
 a.mk{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--bg2);color:var(--ink2);border:1px solid var(--line)}
-a.mk.block{background:var(--bad);color:var(--bad-ink);border-color:transparent}
+a.mk.you{background:var(--bad);color:var(--bad-ink);border-color:transparent}
 a.mk.kd{background:var(--acc-soft);color:var(--acc);border-color:transparent}
 .map details.more{border-top:1px solid var(--line)}
 .map details.more summary{padding:0 14px;font-size:14px;font-weight:500;color:var(--link)}
 .map details.more ul.files{border-top:1px solid var(--line)}
 /* tags */
 .tag{display:inline-block;font-size:12px;font-weight:600;line-height:18px;padding:0 7px;border-radius:999px;white-space:nowrap;background:var(--bg2);color:var(--ink2);border:1px solid var(--line);vertical-align:middle}
-.tag.you{background:var(--warn);color:var(--warn-ink);border-color:transparent}
-.tag.block,.tag.flag{background:var(--bad);color:var(--bad-ink);border-color:transparent}
+.tag.you,.tag.flag{background:var(--bad);color:var(--bad-ink);border-color:transparent}
 .tag.pass{background:var(--good);color:var(--good-ink);border-color:transparent}
 /* key diffs: a heading, what the code is, then the file as GitHub shows it, notes pinned to lines */
 .part-h{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin:40px 0 0}
@@ -147,6 +146,23 @@ ol.kd-notes li.whole::before{background:var(--bg2);color:var(--ink2);border:1px 
 .rc .f-top{padding:6px 12px;border-bottom:1px solid var(--line);background:var(--bg2);border-radius:var(--radius) var(--radius) 0 0;margin:0}
 .rc .f-body{padding:8px 12px 0}
 .rc .f-meta{padding:0 12px 4px}
+/* a decision: the question, the ways forward (★ the reviewer's pick), Can wait, Not an issue, Your own */
+.choose{margin:10px 0 0;padding:10px 12px;background:var(--bg2);border-radius:var(--radius);font-size:14px}
+.rc .choose{margin:8px 12px 4px}
+.choose .q{font-weight:600;margin:0 0 8px}
+.choose .q small{font-weight:400;color:var(--ink2);margin-left:6px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{font:500 14px/20px var(--font);min-height:44px;padding:5px 14px;border-radius:var(--radius);border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.opt:hover{border-color:var(--ink2)}
+.opt.pick{border-color:var(--acc)}
+.opt.pick::before{content:"★ ";color:var(--acc)}
+.opt.own{border-style:dashed}
+.opt[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.opt[aria-pressed="true"]::before{color:inherit}
+.choose .chose{margin:8px 0 0;font-weight:600}
+.choose .say-status{margin:8px 0 0}
+.choose .say-status:empty{display:none}
+.tally{margin:10px 0 0;font-size:14px}
 /* tables */
 .scroll-x{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -188,7 +204,7 @@ details[open]>summary::before{content:"▾"}
   h2{font-size:21px;margin-top:40px}
   .kpis{grid-template-columns:repeat(2,1fr)}
   .kpi .v{font-size:20px}
-  .btns button{flex:1 1 100%}
+  .btns button,.opt{flex:1 1 100%}
   .flow{grid-template-columns:1fr}
   .flow .arr{transform:rotate(90deg);height:28px}
   li.file{grid-template-columns:minmax(0,1fr) auto 44px}
@@ -198,7 +214,7 @@ details[open]>summary::before{content:"▾"}
   .dl.gap{grid-template-columns:22px minmax(0,1fr)}
   .rc{margin-left:8px}
 }
-@media print{.btns,.say-status{display:none}}
+@media print{.btns,.opts,.say-status{display:none}}
 </style>
 </head>
 <body>
@@ -223,14 +239,17 @@ details[open]>summary::before{content:"▾"}
       <button type="button" data-ss-say="Hold {{pr.repo}}#{{pr.number}} at {{head7}}" title="Hold {{pr.repo}}#{{pr.number}} at {{head7}}">Hold</button>
     </div>
     <p class="say-status" role="status" aria-live="polite">A tap tells the reviewing agent. Nothing is merged or sent until you tap.</p>
+    <!-- OPTIONAL: only when an item needs you (choices). decided = items in decisions; the link goes to the first
+         item still open on the page, else the first item. -->
+    <p class="tally" data-ss-id="tally"><a href="#{{first open}}">{{decided}} of {{count}} decided ↓</a></p>
   </div>
 
   <!-- Four numbers, each a link to its part of the page. {{x, 1,234}} = the number with thousands
-       commas; data-add and data-del take the plain numbers. Blocking tile: class "kpi bad" when
-       numbers.blocking > 0, else "kpi good". A missing number: write "not run" in its v. -->
+       commas; data-add and data-del take the plain numbers. Decision tile: open = items with choices
+       not in decisions; class "kpi bad" when open > 0, else "kpi good" (and #findings when none). A missing number: write "not run" in its v. -->
   <nav class="kpis" data-ss-id="kpis" aria-label="Jump to">
     <a class="kpi" href="#map"><div class="v"><span class="plus">+{{numbers.added, 1,234}}</span> <span class="minus">−{{numbers.removed, 1,234}}</span></div><div class="l"><span class="stat" data-add="{{numbers.added}}" data-del="{{numbers.removed}}"></span>{{numbers.files}} files changed</div></a>
-    <a class="kpi good" href="#findings"><div class="v">{{numbers.blocking}}</div><div class="l">Blocking findings</div></a>
+    <a class="kpi good" href="#{{first open}}"><div class="v">{{open}}</div><div class="l">Need your decision</div></a>
     <a class="kpi" href="#run"><div class="v">{{numbers.tests}}</div><div class="l">Tests</div></a>
     <a class="kpi out" href="{{pr.url}}/checks"><div class="v">{{numbers.ci}}</div><div class="l">Checks on GitHub</div></a>
   </nav>
@@ -252,9 +271,9 @@ details[open]>summary::before{content:"▾"}
     <figcaption class="map-h"><b>Where it changed</b><span>{{map caption}}</span></figcaption>
     <ul class="files">
       <!-- COPY map-file: one per shown file. dir = the path up to its last "/", name = the rest (no "/": drop the dir span).
-           Marks, each only when the file has one: "N blocking" (mk block) to its first blocking finding,
+           Marks, each only when the file has one: "N need(s) you" (mk you) to its first blocking finding,
            "N finding(s)" (mk) to its first other finding, "Change ↓" (mk kd) to its first key diff. -->
-      <li class="file"><span class="fpath"><span class="dir">{{dir}}/</span><b>{{name}}</b></span><span class="fmarks"><a class="mk block" href="#find-{{first blocking id}}">{{n}} blocking</a><a class="mk" href="#find-{{first other id}}">{{n}} findings</a><a class="mk kd" href="#diff-{{first key diff id}}">Change ↓</a></span><span class="fnum"><span class="plus">+{{added, 1,234}}</span> <span class="minus">−{{removed, 1,234}}</span></span><span class="stat" data-add="{{added}}" data-del="{{removed}}"></span></li>
+      <li class="file"><span class="fpath"><span class="dir">{{dir}}/</span><b>{{name}}</b></span><span class="fmarks"><a class="mk you" href="#find-{{first blocking id}}">{{n}} need you</a><a class="mk" href="#find-{{first other id}}">{{n}} findings</a><a class="mk kd" href="#diff-{{first key diff id}}">Change ↓</a></span><span class="fnum"><span class="plus">+{{added, 1,234}}</span> <span class="minus">−{{removed, 1,234}}</span></span><span class="stat" data-add="{{added}}" data-del="{{removed}}"></span></li>
       <!-- END map-file -->
     </ul>
     <!-- More files than shown: the rest here, same rows; else delete the fold. -->
@@ -286,7 +305,7 @@ details[open]>summary::before{content:"▾"}
 
   <!-- COPY key-diff: one per key_diffs item, needs_you first, then review.json's order. -->
   <article class="kd-a" id="diff-{{id}}" data-ss-id="diff-{{id}}">
-    <!-- "Needs you" tag only when needs_you. -->
+    <!-- "Needs you" tag and the choice block only when needs_you. -->
     <h3>{{title}} <span class="tag you">Needs you</span></h3>
     <p class="kd-context">{{context}}</p>
     <div class="kd">
@@ -299,8 +318,9 @@ details[open]>summary::before{content:"▾"}
         <!-- COPY inline-finding: one per finding on this diff's file whose line is in the patch (page.md 3),
              in the findings order. Same rules as the finding block below; data-side only for LEFT. -->
         <div class="rc is-block" id="find-{{fid}}" data-ss-id="find-{{fid}}" data-line="{{line}}">
-          <div class="f-top"><span class="tag block">{{label}} · blocking</span><span class="f-where">{{path}}:{{line}}</span></div>
+          <div class="f-top"><span class="tag you">Needs you</span><span class="tag">{{label}}</span><span class="f-where">{{path}}:{{line}}</span></div>
           <p class="f-body">{{body}}</p>
+          <!-- CHOICE -->
           <div class="f-meta"><a href="{{github_url}}">Comment on GitHub ↗</a><span>{{rule}} · found by {{found_by}}</span></div>
         </div>
         <!-- END inline-finding -->
@@ -312,6 +332,7 @@ details[open]>summary::before{content:"▾"}
         <!-- END note -->
       </ol>
     </div>
+    <!-- CHOICE: the choice block, as in the finding card below, for this diff (cid = its id) -->
   </article>
   <!-- END key-diff -->
 </section>
@@ -333,25 +354,43 @@ details[open]>summary::before{content:"▾"}
 </section>
 
 <section data-ss-section="findings" id="findings">
-  <h2 data-ss-id="find-h">{{blocking}} blocking of {{count}} findings, each on GitHub</h2>
-  <p data-ss-id="find-p">Blocking first. Each links its comment on the pull request.</p>
+  <h2 data-ss-id="find-h">{{count}} findings, {{blocking}} need you, each on GitHub</h2>
+  <p data-ss-id="find-p">Those that need you first. Each links its comment on the pull request.</p>
   <!-- OPTIONAL: only when findings sit inside the changes above; else delete from here to END inline-list. -->
   <p class="inline-h" data-ss-id="inline-h">{{inline count}} of them sit under their lines in the changes above:</p>
   <ul class="jump" data-ss-id="inline-list">
     <!-- COPY jump: one per inline finding, in the findings order. Tag as on its card. -->
-    <li><a href="#find-{{id}}"><span class="tag block">{{label}} · blocking</span><span class="f-where">{{path}}:{{line}}</span></a></li>
+    <li><a href="#find-{{id}}"><span class="tag you">Needs you</span><span class="tag">{{label}}</span><span class="f-where">{{path}}:{{line}}</span></a></li>
     <!-- END jump -->
   </ul>
   <!-- END inline-list -->
   <div class="findings" role="list" data-ss-id="find-list">
     <!-- COPY finding: one per finding not shown inside a key diff. Order: blocking, then issue, question, suggestion, nit, praise.
-         Blocking: class "card finding is-block" and the tag "issue · blocking"; else "card finding" and the label alone.
+         Blocking: class "card finding is-block", the red "Needs you" tag and the choice block; else "card finding", the label alone.
          found_by: found_by joined with " and ", else source. rule null: drop "{{rule}} · ".
          Link: github_url → "Comment on GitHub ↗"; in_diff false → github_review_url, "In the review's summary ↗";
          no link yet → <span>Not on GitHub yet</span>. Line null: the path alone. -->
     <div class="card finding is-block" role="listitem" id="find-{{id}}" data-ss-id="find-{{id}}">
-      <div class="f-top"><span class="tag block">{{label}} · blocking</span><span class="f-where">{{path}}:{{line}}</span></div>
+      <div class="f-top"><span class="tag you">Needs you</span><span class="tag">{{label}}</span><span class="f-where">{{path}}:{{line}}</span></div>
       <p class="f-body">{{body}}</p>
+      <!-- COPY choice: for an item with choices (cid = its id, f1 or d2). One option button per choices.options, in order;
+           class "opt pick" on the choices.pick one only. Each button's title is exactly its data-ss-say line.
+           aria-pressed="true" on the button whose words are decisions[cid]; none match: on "Your own…", and the "You decided" line.
+           "Your own…" has no title: in Spacesheep its line goes into the chat box, for the person to finish and send. -->
+      <div class="choose" role="group" aria-label="Your decision on {{cid}}" data-ss-id="choose-{{cid}}">
+        <p class="q">{{question}}<small>★ the reviewer's pick</small></p>
+        <div class="opts">
+          <!-- COPY option: one per choices.options item -->
+          <button type="button" class="opt pick" data-ss-say="Decide {{cid}} on {{pr.repo}}#{{pr.number}} at {{head7}}: {{text}}" title="Decide {{cid}} on {{pr.repo}}#{{pr.number}} at {{head7}}: {{text}}" aria-pressed="false">{{text}}</button>
+          <!-- END option -->
+          <button type="button" class="opt" data-ss-say="Decide {{cid}} on {{pr.repo}}#{{pr.number}} at {{head7}}: Can wait" title="Decide {{cid}} on {{pr.repo}}#{{pr.number}} at {{head7}}: Can wait" aria-pressed="false">Can wait</button>
+          <button type="button" class="opt" data-ss-say="Decide {{cid}} on {{pr.repo}}#{{pr.number}} at {{head7}}: Not an issue" title="Decide {{cid}} on {{pr.repo}}#{{pr.number}} at {{head7}}: Not an issue" aria-pressed="false">Not an issue</button>
+          <button type="button" class="opt own" data-ss-say="Decide {{cid}} on {{pr.repo}}#{{pr.number}} at {{head7}}:" aria-pressed="false">Your own…</button>
+        </div>
+        <!-- decisions[cid] set: --><p class="chose">You decided: {{decision}}</p>
+        <p class="say-status" role="status" aria-live="polite"></p>
+      </div>
+      <!-- END choice -->
       <div class="f-meta"><a href="{{github_url}}">Comment on GitHub ↗</a><span>{{rule}} · found by {{found_by}}</span></div>
     </div>
     <!-- END finding -->
@@ -519,30 +558,31 @@ const openTo = () => {
 addEventListener("hashchange", openTo);
 openTo();
 
-// The three buttons. In Spacesheep, its own listener sends a button's data-ss-say line to the page's
-// session chat, where the reviewing agent reads it; the button's title must equal that line. If
-// Spacesheep can't take it, it greys the button (aria-disabled) with its reason in the title, or fires
-// ss:say-refused. Outside Spacesheep (no frame around the page), a tap copies the line instead.
-(() => {
-  const status = document.querySelector(".say-status");
+// The say buttons: the three, and each decision's. In Spacesheep, its own listener sends a button's
+// data-ss-say line to the page's session chat, where the reviewing agent reads it; the button's title
+// must equal that line. A button without that title (Your own…) puts its line in the chat box instead,
+// for the person to finish. If Spacesheep can't take it, it greys the button (aria-disabled) with its
+// reason in the title, or fires ss:say-refused. Outside Spacesheep, a tap copies the line instead.
+document.querySelectorAll("[data-ss-say]").forEach((b) => {
+  const line = b.dataset.ssSay, own = b.title !== line;
+  const status = b.closest(".decide, .choose").querySelector(".say-status");
   const say = (t) => { status.textContent = t; };
-  document.querySelectorAll(".btns [data-ss-say]").forEach((b) => {
-    const line = b.dataset.ssSay;
-    b.addEventListener("click", () => {
-      if (window.parent === window) {
-        const copied = () => say(`Copied “${line}”. Send it to the reviewing agent.`);
-        if (navigator.clipboard) navigator.clipboard.writeText(line).then(copied, () => say(`Send this to the reviewing agent: “${line}”`));
-        else say(`Send this to the reviewing agent: “${line}”`);
-        return;
-      }
-      setTimeout(() => {
-        if (b.getAttribute("aria-disabled") === "true") say(`Not sent: ${b.title !== line ? b.title : "try again in a moment."}`);
-        else say(`Sent “${line}”. The agent answers in the chat.`);
-      }, 0);
-    });
-    b.addEventListener("ss:say-refused", (e) => say(`Not sent: ${(e.detail && e.detail.why) || "try again, or comment on this box."}`));
+  b.addEventListener("click", () => {
+    if (window.parent === window) {
+      const ask = own ? `Add your decision after “${line}” and send it to the reviewing agent.` : `Send this to the reviewing agent: “${line}”`;
+      const copied = () => say(`Copied “${line}”. ${own ? "Add your decision, then send it" : "Send it"} to the reviewing agent.`);
+      if (navigator.clipboard) navigator.clipboard.writeText(line).then(copied, () => say(ask)); else say(ask);
+      return;
+    }
+    setTimeout(() => {
+      if (b.getAttribute("aria-disabled") === "true") return say(`Not sent: ${!own && b.title !== line ? b.title : "try again in a moment."}`);
+      if (own) return say("Finish the line in the chat box with your decision, then send it.");
+      say(`Sent “${line}”. The agent answers in the chat.`);
+      b.closest(".opts")?.querySelectorAll(".opt").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    }, 0);
   });
-})();
+  b.addEventListener("ss:say-refused", (e) => say(`Not sent: ${(e.detail && e.detail.why) || "try again, or comment on this box."}`));
+});
 </script>
 </body>
 </html>

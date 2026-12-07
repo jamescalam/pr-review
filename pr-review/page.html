@@ -27,6 +27,8 @@
   --acc:#0969da; --acc-ink:#ffffff; --acc-soft:#ddf4ff; --link:#0969da;
   --good:#dafbe1; --good-ink:#1a7f37; --bad:#ffebe9; --bad-ink:#d1242f; --warn:#fff8c5; --warn-ink:#9a6700;
   --add:#e6ffec; --add-num:#ccffd8; --del:#ffebe9; --del-num:#ffd7d5; --hunk:#ddf4ff; --stat-off:#d1d9e0;
+  /* syntax colours, GitHub's */
+  --sx-key:#cf222e; --sx-str:#0a3069; --sx-com:#59636e; --sx-num:#0550ae; --sx-fn:#6639ba; --sx-type:#953800;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -34,6 +36,7 @@
     --acc:#4493f8; --acc-ink:#0d1117; --acc-soft:#121d2f; --link:#4493f8;
     --good:rgba(46,160,67,.15); --good-ink:#3fb950; --bad:rgba(248,81,73,.12); --bad-ink:#f85149; --warn:rgba(187,128,9,.15); --warn-ink:#d29922;
     --add:rgba(46,160,67,.15); --add-num:rgba(63,185,80,.3); --del:rgba(248,81,73,.1); --del-num:rgba(248,81,73,.3); --hunk:rgba(56,139,253,.1); --stat-off:#3d444d;
+    --sx-key:#ff7b72; --sx-str:#a5d6ff; --sx-com:#9198a1; --sx-num:#79c0ff; --sx-fn:#d2a8ff; --sx-type:#ffa657;
   }
 }
 *{box-sizing:border-box}
@@ -131,6 +134,7 @@ article.kd-a{margin-top:28px}
 .dl .c{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:12px}
 .dl.add{background:var(--add)}.dl.add .o,.dl.add .n,.dl.add .p{background:var(--add-num)}
 .dl.del{background:var(--del)}.dl.del .o,.dl.del .n,.dl.del .p{background:var(--del-num)}
+.c .k{color:var(--sx-key)}.c .t{color:var(--sx-str)}.c .m{color:var(--sx-com)}.c .u{color:var(--sx-num)}.c .f{color:var(--sx-fn)}.c .y{color:var(--sx-type)}
 .dl.gap{background:var(--hunk);color:var(--ink2);grid-template-columns:104px minmax(0,1fr)}
 a.pin,ol.kd-notes li::before{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font:700 11px/1 var(--font);text-decoration:none}
 ol.kd-notes{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:14px;line-height:1.45;counter-reset:n}
@@ -405,6 +409,62 @@ const drawStat = (s, a, d) => {
 };
 document.querySelectorAll(".stat[data-add]").forEach((s) => drawStat(s, +s.dataset.add || 0, +s.dataset.del || 0));
 
+// Syntax colours, as GitHub draws them, for the common languages, picked by the file's extension.
+// It reads plain text (textContent) and escapes every piece with esc(), so code never becomes markup.
+// One line at a time, carrying an open /* */ or triple-quoted string on to the next line.
+const KEYS = new Set(("abstract and as assert async await break case catch class const continue crate def default defer del do dyn elif else enum " +
+  "except export extends false final finally fn for from func function go if impl import in instanceof interface is lambda let loop match mod " +
+  "move mut new nil None not null or package pass private protected pub public raise readonly return satisfies self Self static struct super " +
+  "switch this throw throws trait True true try type typeof undefined unsafe use var void where while with yield message service rpc returns " +
+  "repeated optional oneof syntax option select insert update delete join on create table values set").split(" "));
+const LANGS = {
+  c: /\.(m?[jt]sx?|cjs|cts|mts|java|go|rs|c|h|cc|cpp|hpp|cs|swift|kt|kts|scala|php|dart|proto|css|scss|zig)$/i,
+  hash: /\.(py|rb|sh|bash|zsh|ya?ml|toml|nix|r|pl|ex|exs|tf)$|(^|\/)(Dockerfile|Makefile)$/i,
+  dash: /\.(sql|lua|hs|elm)$/i,
+  json: /\.(json|jsonc)$/i,
+};
+const langOf = (path) => Object.keys(LANGS).find((k) => LANGS[k].test(path || "")) || null;
+const paint = (lang) => {
+  if (!lang) return null;
+  const com = { c: "//", hash: "#", dash: "--" }[lang];
+  let open = null; // the end of a block that runs on: a comment's */, or a triple quote
+  const span = (cls, s) => `<span class="${cls}">${esc(s)}</span>`;
+  return (line) => {
+    let out = "", i = 0;
+    if (open) {
+      const end = line.indexOf(open), cls = open === "*/" ? "m" : "t";
+      if (end < 0) return span(cls, line);
+      out += span(cls, line.slice(0, end + open.length));
+      i = end + open.length;
+      open = null;
+    }
+    while (i < line.length) {
+      const rest = line.slice(i);
+      let m;
+      if (com && rest.startsWith(com)) { out += span("m", rest); break; }
+      const block = lang === "c" && rest.startsWith("/*") ? "*/" : lang === "hash" && /^('''|""")/.test(rest) ? rest.slice(0, 3) : null;
+      if (block) {
+        const end = rest.indexOf(block, 2), cls = block === "*/" ? "m" : "t";
+        if (end < 0) { out += span(cls, rest); open = block; break; }
+        out += span(cls, rest.slice(0, end + block.length));
+        i += end + block.length;
+        continue;
+      }
+      if ((m = rest.match(/^(["'`])(?:\\.|(?!\1).)*\1?/))) { out += span("t", m[0]); i += m[0].length; continue; }
+      if ((m = rest.match(/^\d[\w.]*/))) { out += span("u", m[0]); i += m[0].length; continue; }
+      if ((m = rest.match(/^[A-Za-z_$][\w$]*/))) {
+        const w = m[0], next = line.slice(i + w.length);
+        out += lang !== "json" && KEYS.has(w) ? span("k", w) : /^\s*\(/.test(next) ? span("f", w) : /^[A-Z]/.test(w) ? span("y", w) : esc(w);
+        i += w.length;
+        continue;
+      }
+      out += esc(rest[0]);
+      i++;
+    }
+    return out;
+  };
+};
+
 // Each key diff, drawn from its .diff-src (a unified diff, HTML-escaped) as GitHub's numbered lines.
 // textContent undoes the escaping; esc() redoes it, so no diff text ever becomes markup.
 document.querySelectorAll(".diff").forEach((wrap) => {
@@ -414,6 +474,7 @@ document.querySelectorAll(".diff").forEach((wrap) => {
   const at = lines.findIndex((l) => l.startsWith("@@"));
   const body = at < 0 ? lines : lines.slice(at);
   let old = 0, now = 0, adds = 0, dels = 0;
+  const hl = paint(langOf(wrap.querySelector(".fname")?.textContent));
   const rows = body.map((line) => {
     if (line.startsWith("@@")) {
       const m = line.match(/-(\d+)(?:,\d+)? \+(\d+)/);
@@ -427,7 +488,7 @@ document.querySelectorAll(".diff").forEach((wrap) => {
     const kind = sign === "+" ? "add" : sign === "-" ? "del" : "ctx";
     return `<div class="dl ${kind}" data-o="${o}" data-n="${n}"><span class="p"></span><span class="o" aria-hidden="true">${o}</span>` +
       `<span class="n" aria-hidden="true">${n}</span><span class="s">${sign === "-" ? "−" : sign.trim()}</span>` +
-      `<span class="c">${esc(line.slice(1)) || " "}</span></div>`;
+      `<span class="c">${(hl ? hl(line.slice(1)) : esc(line.slice(1))) || " "}</span></div>`;
   });
   const head = wrap.querySelector(".file-head");
   head.insertAdjacentHTML("afterbegin", `<span><span class="plus">+${adds}</span> <span class="minus">−${dels}</span></span><span class="stat"></span>`);

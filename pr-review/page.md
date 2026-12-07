@@ -47,7 +47,7 @@ With no shell, copy `page.html` to a new folder as `index.html` and fill it by h
 - Copy the `key-diff` block once per item: those with `needs_you` first, then review.json's order.
 - 5 or more diffs over 2 or more parts: group them. Copy the `part-heading` block before each part's
   diffs; parts with a `needs_you` diff come first. Else delete the `part-heading` block.
-- The heading is `title`; add the Needs you tag and a `choice` block (where page.html says CHOICE) only for `needs_you`. Under it, `context` as written.
+- The heading is `title`; add the Needs you tag only for `needs_you`, and a `choice` block (where page.html says CHOICE) only when it has `choices`. Under it, `context` as written.
 - Put `patch` in the `diff-src` block, escaped like every slot (`<` as `&lt;`, and so on), so no
   diff text can become a tag. The page draws it as GitHub does, with its line numbers.
 - One `note` per item of `notes`, in order: `data-line` is its `line` (add `data-side="LEFT"` for a

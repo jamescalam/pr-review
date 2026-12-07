@@ -327,25 +327,10 @@
             }
           },
           "choices": {
-            "$ref": "#/$defs/choices"
+            "$ref": "#/$defs/choices",
+            "description": "Only for a needs_you change that asks something no finding inside it asks: a blocking finding asks its own."
           }
-        },
-        "allOf": [
-          {
-            "if": {
-              "properties": {
-                "needs_you": {
-                  "const": true
-                }
-              }
-            },
-            "then": {
-              "required": [
-                "choices"
-              ]
-            }
-          }
-        ]
+        }
       }
     },
     "standards": {

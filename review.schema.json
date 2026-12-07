@@ -1,0 +1,513 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "review.json: one review run",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pr",
+    "run",
+    "verdict",
+    "headline",
+    "numbers",
+    "story",
+    "key_diffs",
+    "standards",
+    "findings",
+    "not_checked",
+    "page_url",
+    "github_review_url"
+  ],
+  "properties": {
+    "pr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repo",
+        "number",
+        "url",
+        "title",
+        "author",
+        "head_sha",
+        "base"
+      ],
+      "properties": {
+        "repo": {
+          "type": "string",
+          "pattern": "^[^/\\s]+/[^/\\s]+$"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://github\\.com/"
+        },
+        "title": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "base": {
+          "type": "string"
+        },
+        "base_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "The base commit the diff was read against."
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "reviewer",
+        "models",
+        "since_sha"
+      ],
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewer": {
+          "type": "string"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "since_sha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "The last run's head_sha on a re-review; null on a first review."
+        }
+      }
+    },
+    "verdict": {
+      "enum": [
+        "merge",
+        "fix",
+        "hold"
+      ]
+    },
+    "headline": {
+      "type": "string",
+      "minLength": 1
+    },
+    "numbers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "added",
+        "removed",
+        "files",
+        "blocking",
+        "tests",
+        "ci"
+      ],
+      "properties": {
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blocking": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tests": {
+          "type": "string"
+        },
+        "ci": {
+          "type": "string"
+        }
+      }
+    },
+    "story": {
+      "type": "string",
+      "minLength": 1,
+      "description": "2-4 plain sentences, one paragraph on the page: 60 words at most, each sentence 25 words or fewer.",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "(?:[^.!?\\s]+\\s+){25}[^.!?\\s]+"
+          }
+        },
+        {
+          "not": {
+            "pattern": "^\\s*(?:\\S+\\s+){60}\\S+"
+          }
+        }
+      ]
+    },
+    "diagram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "before",
+        "after"
+      ],
+      "properties": {
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        }
+      }
+    },
+    "split": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "why",
+        "parts"
+      ],
+      "description": "Step 2: over 400 changed lines, the split or stack proposed.",
+      "properties": {
+        "why": {
+          "type": "string"
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "paths"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "key_diffs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "part",
+          "path",
+          "needs_you",
+          "patch",
+          "notes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^d[0-9]+$"
+          },
+          "part": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "needs_you": {
+            "type": "boolean"
+          },
+          "patch": {
+            "type": "string",
+            "pattern": "^@@"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "description": "The first note is the diff's heading: plain words, no file, function or class names."
+          }
+        }
+      }
+    },
+    "standards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "result",
+          "path",
+          "line",
+          "note"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "pass",
+              "flag"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "blocking",
+          "path",
+          "line",
+          "side",
+          "in_diff",
+          "body",
+          "rule",
+          "source",
+          "github_url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^f[0-9]+$"
+          },
+          "label": {
+            "enum": [
+              "issue",
+              "suggestion",
+              "nit",
+              "question",
+              "praise"
+            ]
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "side": {
+            "enum": [
+              "RIGHT",
+              "LEFT"
+            ]
+          },
+          "in_diff": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "pattern": "^(claude|second-model|bot:.+)$"
+          },
+          "github_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^https://github\\.com/"
+          },
+          "found_by": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(claude|second-model|bot:.+)$"
+            },
+            "description": "Every source that found it; source is the first."
+          },
+          "start_line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "start_side": {
+            "enum": [
+              "RIGHT",
+              "LEFT"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "blocking": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "label": {
+                  "const": "issue"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "in_diff": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "label": {
+                  "not": {
+                    "const": "praise"
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "rule": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "dependentRequired": {
+          "start_line": [
+            "start_side"
+          ],
+          "start_side": [
+            "start_line"
+          ]
+        }
+      }
+    },
+    "disagreements": {
+      "type": "array",
+      "description": "Step 5: where the two models differ.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "finding",
+          "said",
+          "outcome"
+        ],
+        "properties": {
+          "finding": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^f[0-9]+$",
+            "description": "The finding's id; null for one dropped."
+          },
+          "said": {
+            "type": "string",
+            "description": "What the other model said."
+          },
+          "outcome": {
+            "type": "string",
+            "description": "What checking the code showed."
+          }
+        }
+      }
+    },
+    "not_checked": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "page_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "github_review_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^https://github\\.com/"
+    }
+  }
+}

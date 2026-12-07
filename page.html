@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ss-chat" content="open session">
+<title>{{pr.repo}}#{{pr.number}} · {{headline}}</title>
+<!--
+  The review page of the pr-review skill, filled from review.json by assets/fill.py or by hand. page.md says how.
+  - {{a.b}} is that field of review.json, HTML-escaped (& < > " { become &amp; &lt; &gt; &quot; &#123;).
+  - A block between "COPY <name>" and "END <name>" repeats: one copy per item, in the order page.md
+    gives. Delete the block's example when the list is empty, and delete a whole section that
+    page.md marks optional when its field is missing.
+  - Keep every data-ss-id unique: a copied block takes its item's id (d1, f3, s2).
+  The three buttons carry data-ss-say: in Spacesheep, a tap sends that line to the page's session
+  chat, which reaches the reviewing agent. Opened outside Spacesheep, a tap copies the line.
+  Nothing here draws over or hides Spacesheep's own controls (comments, edit, versions, chat).
+-->
+<style>
+:root{
+  --bg:#fff; --ink:#1b1b22; --ink2:#46464f; --muted:#6a6a73; --line:#e3e3e8; --code:#f6f6f8;
+  --acc:#2563eb; --acc-ink:#fff; --acc-soft:#e6efff; --link:#1c5cab;
+  --good:#dff3e6; --good-ink:#14612c; --bad:#fbe3e1; --bad-ink:#a3261a; --warn:#fff0c2; --warn-ink:#7a5200;
+  --add:#e9f6ec; --del:#fcecea;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#121317; --ink:#e8e9ee; --ink2:#c2c4cc; --muted:#9a9ca6; --line:#2c2e36; --code:#1a1c22;
+    --acc:#7aa7ff; --acc-ink:#0d1220; --acc-soft:#1f2a44; --link:#8db4ff;
+    --good:#173324; --good-ink:#7ad69a; --bad:#3a1d1b; --bad-ink:#f19a8f; --warn:#3d3313; --warn-ink:#e8c46a;
+    --add:#15291c; --del:#331b1a;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 ui-sans-serif,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:980px;margin:0 auto;padding:0 32px 80px}
+header{padding:36px 0 4px}
+.kicker{font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+h1{font-size:36px;line-height:1.15;margin:0 0 14px;letter-spacing:-.01em}
+h2{font-size:27px;line-height:1.25;margin:52px 0 8px}
+h3{font-size:19px;line-height:1.3;margin:30px 0 6px}
+p{margin:0 0 12px}
+a{color:var(--link)}
+code{font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);border:1px solid var(--line);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+/* the decision: verdict, the PR, the three buttons */
+.decide{border:2px solid var(--line);border-radius:8px;padding:14px 16px;margin:0 0 6px}
+.decide.v-merge{border-color:var(--good-ink)}
+.decide.v-fix{border-color:var(--warn-ink)}
+.decide.v-hold{border-color:var(--bad-ink)}
+.decide-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-bottom:10px}
+.verdict{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:15px;padding:3px 10px;border-radius:999px}
+.v-merge .verdict{background:var(--good);color:var(--good-ink)}
+.v-fix .verdict{background:var(--warn);color:var(--warn-ink)}
+.v-hold .verdict{background:var(--bad);color:var(--bad-ink)}
+.pr{font-weight:600;overflow-wrap:anywhere;min-height:44px;display:inline-flex;align-items:center}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btns button{font:600 16px/1.2 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:44px;min-width:128px;padding:10px 18px;border-radius:8px;border:1px solid var(--ink2);background:var(--bg);color:var(--ink);cursor:pointer}
+.btns button:hover{background:var(--code)}
+.btns button.pick{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.btns button[aria-disabled="true"],.btns button:disabled{opacity:.55;cursor:not-allowed}
+.say-status{font-size:14px;color:var(--ink2);margin:10px 0 0}
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0 8px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.kpi .v{font-size:28px;font-weight:700;line-height:1.1;overflow-wrap:anywhere}
+.kpi .v small{font-size:16px;font-weight:500;color:var(--muted)}
+.kpi .l{font-size:14px;color:var(--ink2);margin-top:4px}
+.kpi.bad{background:var(--bad);border-color:var(--bad)}.kpi.bad .v{color:var(--bad-ink)}
+.kpi.good .v{color:var(--good-ink)}
+/* before and after */
+.flow{display:grid;grid-template-columns:1fr 40px 1fr;margin:16px 0}
+.flow .box{border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.flow .box b{display:block;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;white-space:normal}
+.flow .box.after{border:2px solid var(--acc);background:var(--acc-soft)}
+.flow .arr{display:grid;place-items:center;color:var(--muted);font-size:22px}
+/* tags */
+.tag{display:inline-block;font-size:12px;font-weight:650;padding:1px 8px;border-radius:999px;white-space:nowrap;background:var(--code);color:var(--ink2);border:1px solid var(--line)}
+.tag.you{background:var(--warn);color:var(--warn-ink);border-color:transparent}
+.tag.block,.tag.flag{background:var(--bad);color:var(--bad-ink);border-color:transparent}
+.tag.pass{background:var(--good);color:var(--good-ink);border-color:transparent}
+/* key diffs: the diff, its numbered notes beside it (under it on a phone) */
+.part-h{font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:36px 0 0;border-top:1px solid var(--line);padding-top:12px}
+.kd{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start;margin-top:8px}
+.kd>*{min-width:0}
+.kd-file{font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace;margin:0 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.split li code{font-size:13px;overflow-wrap:anywhere}
+.diff-scroll{background:var(--code);border:1px solid var(--line);border-radius:6px;overflow-x:auto}
+.diff-src{display:none}
+.diff-scroll pre{margin:0;padding:6px 0;display:inline-block;min-width:100%;font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink)}
+.dl{display:block;white-space:pre;padding-right:16px}
+.dl.gap{color:var(--muted);padding-left:5.8em;background:var(--line)}
+.dl .o,.dl .n{display:inline-block;width:2.8em;text-align:right;color:var(--muted);user-select:none}
+.dl .s{display:inline-block;width:1.8em;text-align:center;font-weight:700;user-select:none}
+.dl.add{background:var(--add)}.dl.add .s{color:var(--good-ink)}
+.dl.del{background:var(--del)}.dl.del .s{color:var(--bad-ink)}
+ol.kd-notes{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px;line-height:1.45;counter-reset:n}
+ol.kd-notes li{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:baseline;counter-increment:n}
+ol.kd-notes li::before{content:counter(n);display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc-soft);color:var(--acc);font-weight:700;font-size:13px}
+/* tables */
+.scroll-x{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+thead th{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:650}
+td code{font-size:12.5px;white-space:nowrap;overflow-wrap:normal}
+/* findings */
+.findings{margin:12px 0;display:grid;gap:10px}
+.finding{border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:15px}
+.finding.is-block{border:2px solid var(--bad-ink)}
+.f-top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:6px}
+.f-where{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink2);overflow-wrap:anywhere}
+.f-body{margin:0 0 4px}
+.f-meta{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;font-size:13px;color:var(--muted)}
+.f-meta a{font-size:15px;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+ul.plain{padding-left:20px;margin:6px 0}
+ul.plain li{margin:4px 0}
+details.more summary,.sources summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650}
+summary::before{content:"▸";width:1.2em;color:var(--muted)}
+details[open]>summary::before{content:"▾"}
+.sources{margin-top:52px;font-size:15px;color:var(--ink2)}
+@media (max-width:760px){ .kd{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:640px){
+  /* standards: each row stacks, the rule and its result on one line, then where and the note */
+  table.std thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  table.std,table.std tbody{display:block}
+  table.std tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  table.std th,table.std td{display:block;padding:0;border:0}
+  table.std td:nth-child(2){text-align:right}
+  table.std td:nth-child(3),table.std td:nth-child(4){grid-column:1 / -1;color:var(--ink2)}
+  main{padding:0 18px 60px}
+  h1{font-size:28px}
+  h2{font-size:23px;margin-top:40px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .kpi .v{font-size:24px}
+  .btns button{flex:1 1 100%}
+  .flow{grid-template-columns:1fr}
+  .flow .arr{transform:rotate(90deg);height:30px}
+}
+@media print{.btns,.say-status{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <!-- since_sha set: add " · new commits since {{run.since_sha, 7 characters}}" before </p> -->
+  <p class="kicker" data-ss-id="kicker">Code review · {{pr.repo}} #{{pr.number}} · <time datetime="{{run.at}}">{{run.at as 7 Dec 2026}}</time></p>
+  <h1 data-ss-id="headline">{{headline}}</h1>
+
+  <!-- verdict: merge → class v-merge, "✓ Merge"; fix → v-fix, "✎ Send fixes"; hold → v-hold, "⏸ Hold" -->
+  <div class="decide v-merge" data-ss-id="decide" role="group" aria-label="Your decision on this pull request">
+    <div class="decide-top">
+      <span class="verdict">✓ Merge</span>
+      <!-- the PR's own title can hold code names, so it sits in title="" and in "How this review ran" -->
+      <a class="pr" href="{{pr.url}}" title="{{pr.title}}">The pull request, #{{pr.number}} ↗</a>
+    </div>
+    <!-- Three buttons, always all three. Add class="pick" to the verdict's button only.
+         Each button's title is exactly its data-ss-say line. {{head7}} = pr.head_sha, 7 characters. -->
+    <div class="btns">
+      <button type="button" class="pick" data-ss-say="Merge {{pr.repo}}#{{pr.number}} at {{head7}}" title="Merge {{pr.repo}}#{{pr.number}} at {{head7}}">Merge</button>
+      <button type="button" data-ss-say="Send fixes for {{pr.repo}}#{{pr.number}} at {{head7}}" title="Send fixes for {{pr.repo}}#{{pr.number}} at {{head7}}">Send fixes</button>
+      <button type="button" data-ss-say="Hold {{pr.repo}}#{{pr.number}} at {{head7}}" title="Hold {{pr.repo}}#{{pr.number}} at {{head7}}">Hold</button>
+    </div>
+    <p class="say-status" role="status" aria-live="polite">A tap tells the reviewing agent. Nothing is merged or sent until you tap.</p>
+  </div>
+
+  <!-- four numbers. Blocking tile: class "kpi bad" when numbers.blocking > 0, else "kpi good".
+       A missing number: write "not run" in its v. -->
+  <div class="kpis" data-ss-id="kpis">
+    <div class="kpi"><div class="v">+{{numbers.added}} −{{numbers.removed}}</div><div class="l">Lines changed, in {{numbers.files}} files</div></div>
+    <div class="kpi good"><div class="v">{{numbers.blocking}}</div><div class="l">Blocking findings</div></div>
+    <div class="kpi"><div class="v">{{numbers.tests}}</div><div class="l">Tests</div></div>
+    <div class="kpi"><div class="v">{{numbers.ci}}</div><div class="l">Checks on GitHub</div></div>
+  </div>
+</header>
+
+<section data-ss-section="story">
+  <h2 data-ss-id="story-h">What changed, and why</h2>
+  <p data-ss-id="story">{{story}}</p>
+  <!-- OPTIONAL: only when review.json has diagram; else delete this div. Text keeps its line breaks.
+       aria-label: one plain sentence saying what changes from before to after. -->
+  <div class="flow" role="img" aria-label="{{one sentence: before to after}}" data-ss-id="diagram">
+    <div class="box"><b>Before</b>{{diagram.before}}</div>
+    <div class="arr" aria-hidden="true">→</div>
+    <div class="box after"><b>After</b>{{diagram.after}}</div>
+  </div>
+  <!-- OPTIONAL: only when review.json has split; else delete from here to END split. -->
+  <h3 data-ss-id="split-h">Split it into {{split.parts, count}} pull requests</h3>
+  <p data-ss-id="split-p">{{split.why}}</p>
+  <ol class="split" data-ss-id="split">
+    <!-- COPY split-part: one per split.parts item, in order; paths each in <code>, joined by ", ". -->
+    <li><b>{{title}}</b>: {{paths}}</li>
+    <!-- END split-part -->
+  </ol>
+  <!-- END split -->
+</section>
+
+<section data-ss-section="diffs">
+  <h2 data-ss-id="diffs-h">{{count}} changes to read, those that need you first</h2>
+  <p data-ss-id="diffs-p">Each is one change that matters, with numbered notes on what and why.</p>
+
+  <!-- With 5+ key diffs over 2+ parts: put each part's diffs under one heading, needs_you parts first. -->
+  <!-- COPY part-heading: one per part, before its diffs. Delete it with fewer diffs or one part. -->
+  <p class="part-h" data-ss-id="part-{{part}}">{{part}}</p>
+  <!-- END part-heading -->
+
+  <!-- COPY key-diff: one per key_diffs item, needs_you first, then review.json's order. -->
+  <article data-ss-id="diff-{{id}}">
+    <!-- h3: the first note, in plain words, without its number. "Needs you" tag only when needs_you. -->
+    <h3>{{notes[0] without its number}} <span class="tag you">Needs you</span></h3>
+    <div class="kd">
+      <div class="diff">
+        <pre class="kd-file">{{path}}</pre>
+        <!-- the patch, HTML-escaped like every slot (& < > " become &amp; &lt; &gt; &quot;); the script below draws it -->
+<pre class="diff-src" hidden>
+{{patch}}
+</pre>
+      </div>
+      <!-- the notes after the first (the first is the heading), in order, without their leading
+           numbers: the page numbers them. Only one note: delete the list. -->
+      <ol class="kd-notes">
+        <li><span>{{notes[1]}}</span></li>
+        <li><span>{{notes[2]}}</span></li>
+      </ol>
+    </div>
+  </article>
+  <!-- END key-diff -->
+</section>
+
+<section data-ss-section="standards">
+  <h2 data-ss-id="std-h">{{flags}} of {{count}} standards flagged</h2>
+  <p data-ss-id="std-p">Each of your standards, pass or flag, with the line it's about.</p>
+  <div class="scroll-x">
+  <table class="std" data-ss-id="std-table">
+    <thead><tr><th>Standard</th><th>Result</th><th>Where</th><th>Note</th></tr></thead>
+    <tbody>
+      <!-- COPY standard: one per standards item, flags first. Pass: <span class="tag pass">✓ pass</span>.
+           Where: <code>path:line</code>, or "Whole PR" when path is null. -->
+      <tr data-ss-id="std-{{n}}"><th scope="row">{{rule}}</th><td><span class="tag flag">⚑ flag</span></td><td><code>{{path}}:{{line}}</code></td><td>{{note}}</td></tr>
+      <!-- END standard -->
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section data-ss-section="findings">
+  <h2 data-ss-id="find-h">{{blocking}} blocking of {{count}} findings, each on GitHub</h2>
+  <p data-ss-id="find-p">Blocking first. Each links its comment on the pull request.</p>
+  <div class="findings" role="list" data-ss-id="find-list">
+    <!-- COPY finding: one per findings item. Order: blocking, then issue, question, suggestion, nit, praise.
+         Blocking: class "card finding is-block" and the tag "issue · blocking"; else "card finding" and the label alone.
+         found_by: found_by joined with " and ", else source. rule null: drop "{{rule}} · ".
+         Link: github_url → "Comment on GitHub ↗"; in_diff false → github_review_url, "In the review's summary ↗";
+         no link yet → <span>Not on GitHub yet</span>. Line null: the path alone. -->
+    <div class="card finding is-block" role="listitem" data-ss-id="find-{{id}}">
+      <div class="f-top"><span class="tag block">{{label}} · blocking</span><span class="f-where">{{path}}:{{line}}</span></div>
+      <p class="f-body">{{body}}</p>
+      <div class="f-meta"><a href="{{github_url}}">Comment on GitHub ↗</a><span>{{rule}} · found by {{found_by}}</span></div>
+    </div>
+    <!-- END finding -->
+  </div>
+  <!-- More than 5 suggestions, nits and praise together: move them into this fold, same blocks; else delete it. -->
+  <details class="more" data-ss-id="find-more"><summary>{{n}} suggestions, nits and praise</summary>
+    <div class="findings" role="list"></div>
+  </details>
+  <!-- OPTIONAL: only when review.json has disagreements; else delete this fold. -->
+  <details class="more" data-ss-id="disagree"><summary>Where the two models differed: {{disagreements, count}}</summary>
+    <ul class="plain">
+      <!-- COPY disagreement: one per item. finding: "Finding f3", or "A dropped finding" when null. -->
+      <li><b>{{finding}}.</b> The other model: {{said}} The code: {{outcome}}</li>
+      <!-- END disagreement -->
+    </ul>
+  </details>
+</section>
+
+<details class="sources" data-ss-id="run"><summary>How this review ran</summary>
+  <ul class="plain">
+    <li>Reviewed at {{run.at}} by {{run.reviewer}}, with {{run.models, joined}}.</li>
+    <li>Pull request: {{pr.title}}.</li>
+    <li>Head {{head7}} on {{pr.base}}; author {{pr.author}}.</li>
+    <!-- since_sha set: --><li>Only commits since {{run.since_sha, 7 characters}}.</li>
+    <!-- github_review_url set: --><li><a href="{{github_review_url}}">The review on GitHub ↗</a></li>
+  </ul>
+</details>
+
+<section data-ss-section="limits">
+  <h2 data-ss-id="lim-h">Not checked by this review</h2>
+  <ul class="plain" data-ss-id="lim-list">
+    <!-- COPY not-checked: one per not_checked item. Empty list: one item "Nothing left out." -->
+    <li>{{not_checked[i]}}</li>
+    <!-- END not-checked -->
+  </ul>
+</section>
+</main>
+<script>
+// Draw each key diff from its .diff-src (a unified diff, as in review.json, HTML-escaped) as numbered lines.
+// textContent undoes the escaping; esc() redoes it, so no diff text ever becomes markup.
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+document.querySelectorAll(".diff").forEach((wrap) => {
+  const src = wrap.querySelector(".diff-src");
+  if (!src) return;
+  const lines = src.textContent.replace(/^\n+|\n+$/g, "").split("\n");
+  const at = lines.findIndex((l) => l.startsWith("@@"));
+  const body = at < 0 ? lines : lines.slice(at);
+  let old = 0, now = 0;
+  const rows = body.map((line, k) => {
+    if (line.startsWith("@@")) {
+      const m = line.match(/-(\d+)(?:,\d+)? \+(\d+)/);
+      if (m) { old = +m[1]; now = +m[2]; }
+      return `<span class="dl gap">${k ? "⋯ " : ""}${esc(line.replace(/^@@[^@]*@@\s?/, ""))}</span>`;
+    }
+    if (line.startsWith("\\")) return "";
+    const sign = line[0] === "+" || line[0] === "-" ? line[0] : " ";
+    const o = sign === "+" ? "" : old++, n = sign === "-" ? "" : now++;
+    const kind = sign === "+" ? "add" : sign === "-" ? "del" : "ctx";
+    return `<span class="dl ${kind}"><span class="o" aria-hidden="true">${o}</span>` +
+      `<span class="n" aria-hidden="true">${n}</span><span class="s">${sign === "-" ? "−" : sign.trim()}</span>` +
+      `<span class="c">${esc(line.slice(1)) || " "}</span></span>`;
+  });
+  src.insertAdjacentHTML("afterend", `<div class="diff-scroll" tabindex="0" role="group" aria-label="Diff of ${esc(wrap.querySelector(".kd-file")?.textContent || "the change")}"><pre>${rows.join("")}</pre></div>`);
+});
+
+// The three buttons. In Spacesheep, its own listener sends a button's data-ss-say line to the page's
+// session chat, where the reviewing agent reads it; the button's title must equal that line. If
+// Spacesheep can't take it, it greys the button (aria-disabled) with its reason in the title, or fires
+// ss:say-refused. Outside Spacesheep (no frame around the page), a tap copies the line instead.
+(() => {
+  const status = document.querySelector(".say-status");
+  const say = (t) => { status.textContent = t; };
+  document.querySelectorAll(".btns [data-ss-say]").forEach((b) => {
+    const line = b.dataset.ssSay;
+    b.addEventListener("click", () => {
+      if (window.parent === window) {
+        const copied = () => say(`Copied “${line}”. Send it to the reviewing agent.`);
+        if (navigator.clipboard) navigator.clipboard.writeText(line).then(copied, () => say(`Send this to the reviewing agent: “${line}”`));
+        else say(`Send this to the reviewing agent: “${line}”`);
+        return;
+      }
+      setTimeout(() => {
+        if (b.getAttribute("aria-disabled") === "true") say(`Not sent: ${b.title !== line ? b.title : "try again in a moment."}`);
+        else say(`Sent “${line}”. The agent answers in the chat.`);
+      }, 0);
+    });
+    b.addEventListener("ss:say-refused", (e) => say(`Not sent: ${(e.detail && e.detail.why) || "try again, or comment on this box."}`));
+  });
+})();
+</script>
+</body>
+</html>

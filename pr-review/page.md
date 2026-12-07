@@ -1,7 +1,7 @@
 # The review page: fill page.html from review.json
 
 One page per review run. Fill it only from review.json: nothing on the page that isn't there.
-With a shell, fill it with `python3 assets/fill.py review.json -o <folder>/index.html`, then go to step 4.
+With a shell, fill it with `node assets/fill.mjs review.json -o <folder>/index.html`, then go to step 4.
 With no shell, copy `page.html` to a new folder as `index.html` and fill it by hand as below. Either way, check it, then deploy it.
 
 ## 1. Fill the slots
@@ -56,9 +56,7 @@ With no shell, copy `page.html` to a new folder as `index.html` and fill it by h
    `<div class="card finding`, `<div class="card finding is-block"` and `<tr data-ss-id="std-`. They must equal
    the lengths of `key_diffs`, `findings`, the blocking findings and `standards`. Outside HTML
    comments, nothing may still read `{{`.
-2. **Run Spacesheep's page check** on the filled page, if you have it: `python3 check.py index.html`
-   (`check.py` comes with Spacesheep's page rules, beside its page template). Without it, check by
-   hand: sentences of at most 25 words, paragraphs of at most 60, table cells of at most 10, no code
+2. **Check the words by hand:** sentences of at most 25 words, paragraphs of at most 60, table cells of at most 10, no code
    names in headings or the first screen. To fix a failure, shorten the words in review.json,
    keeping their meaning, validate it again and fill the page again, so the page and GitHub say
    the same.

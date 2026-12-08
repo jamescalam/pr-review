@@ -92,6 +92,35 @@ a.kpi:hover{border-color:var(--acc);background:var(--bg2)}
 .flow .box b{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin-bottom:4px;white-space:normal}
 .flow .box.after{border-color:var(--acc);background:var(--acc-soft)}
 .flow .arr{display:grid;place-items:center;color:var(--ink2);font-size:20px}
+/* end to end: one lane per system, steps in rows, an arrow between each step and the next */
+.e2e{list-style:none;margin:16px 0;padding:0;display:grid;grid-template-columns:repeat(var(--lanes),minmax(0,1fr));grid-template-rows:44px repeat(var(--rows),auto)}
+.e2e [data-l="1"]{--lc:var(--acc);--lb:var(--acc-soft)}
+.e2e [data-l="2"]{--lc:var(--good-ink);--lb:var(--good)}
+.e2e [data-l="3"]{--lc:var(--warn-ink);--lb:var(--warn)}
+.e2e [data-l="4"]{--lc:var(--sx-fn);--lb:var(--bg2)}
+.e2e .lane{grid-column:var(--c);grid-row:1 / -1;margin:0 6px;border-radius:var(--radius);background:var(--lb);padding:12px 8px;text-align:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lc)}
+.e2e .step{grid-column:var(--c);grid-row:var(--r);margin:0 14px;padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);font-size:14px;line-height:1.45}
+.e2e .step.chg{border:2px solid var(--lc)}
+.e2e .step .ln{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.e2e .step .nm{display:flex;gap:8px;align-items:center;font-size:15px;margin-bottom:2px}
+.e2e .step .nm i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--lc);color:var(--bg);font:700 12px/1 var(--font)}
+.e2e .does{display:block;color:var(--ink2)}
+.e2e .stop{display:block;color:var(--bad-ink);font-weight:500;margin-top:2px}
+.e2e .where{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.e2e .pill{display:inline-flex;align-items:center;min-height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--lc);color:var(--lc);font:600 12px var(--mono);overflow-wrap:anywhere}
+.e2e .hop{grid-column:var(--s) / var(--e);grid-row:var(--r);position:relative;min-height:48px;color:var(--lc)}
+.e2e .w{position:absolute;inset:0 calc(50% / var(--n))}
+.e2e .w::before,.e2e .w::after{content:"";position:absolute;border:0 solid var(--lc)}
+.e2e .w::before{top:0;left:0;height:50%;border-left-width:2px}
+.e2e .w::after{top:50%;bottom:0;left:0;right:0;border-top-width:2px;border-right-width:2px;border-top-right-radius:var(--radius)}
+.e2e .rtl .w::before{left:auto;right:0;border-left-width:0;border-right-width:2px}
+.e2e .rtl .w::after{border-right-width:0;border-left-width:2px;border-top-right-radius:0;border-top-left-radius:var(--radius)}
+.e2e .down .w::before{height:100%}
+.e2e .down .w::after{display:none}
+.e2e .w i{position:absolute;bottom:0;left:100%;transform:translateX(-50%);border:6px solid transparent;border-bottom:0;border-top:8px solid var(--lc)}
+.e2e .rtl .w i,.e2e .down .w i{left:1px}
+.e2e .hop b{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:0 10px;border:1px dashed var(--lc);border-radius:999px;background:var(--bg);font-size:12px;font-weight:600;line-height:20px;white-space:nowrap}
+.e2e .down b{left:calc(50% + 12px);transform:translateY(-50%)}
 /* the file map: the files this review points at, as GitHub lists a PR's files */
 .map{margin:12px 0 16px;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
 .map-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 14px;background:var(--bg2);border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
@@ -207,6 +236,18 @@ details[open]>summary::before{content:"▾"}
   .btns button,.opt{flex:1 1 100%}
   .flow{grid-template-columns:1fr}
   .flow .arr{transform:rotate(90deg);height:28px}
+  /* end to end: one column, each step names its lane */
+  .e2e{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  .e2e .lane{display:none}
+  .e2e .step,.e2e .hop{grid-column:1}
+  .e2e .step{margin:0}
+  .e2e .step .ln{position:static;width:auto;height:auto;display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lc)}
+  .e2e .hop{min-height:40px}
+  .e2e .w{inset:0 auto 0 22px}
+  .e2e .hop .w::before{left:0;right:auto;height:100%;border-left-width:2px;border-right-width:0}
+  .e2e .hop .w::after{display:none}
+  .e2e .w i{left:1px}
+  .e2e .hop b,.e2e .down b{left:40px;transform:translateY(-50%)}
   li.file{grid-template-columns:minmax(0,1fr) auto 44px}
   li.file .fpath{grid-column:1 / -1}
   li.file .fmarks{justify-content:flex-start}
@@ -292,6 +333,35 @@ details[open]>summary::before{content:"▾"}
     <!-- END split-part -->
   </ol>
   <!-- END split -->
+</section>
+
+<section data-ss-section="flow" id="flow">
+  <h2 data-ss-id="flow-h">{{flow.title}}</h2>
+  <p data-ss-id="flow-p">Each step says what it does. A pill names the file this pull request changes there; a red ✕ marks where a run stops.</p>
+  <!-- From flow. lanes = flow.lanes count; rows = 2 × steps − 1. -->
+  <ol class="e2e" data-ss-id="flow" style="--lanes:{{lanes}};--rows:{{rows}}" aria-label="{{flow.title}}">
+    <!-- COPY flow-lane: one per flow.lanes item; l = its number from 1. -->
+    <li class="lane" aria-hidden="true" data-l="{{l}}" style="--c:{{l}}">{{lane}}</li>
+    <!-- END flow-lane -->
+    <!-- COPY flow-step: one per flow.steps item, in order; n counts from 1, l = its lane's number, r = 2n.
+         The hop is the arrow in from step n−1 (none for step 1), on row r−1, coloured by step n's lane:
+         s..e spans the two lanes (e is the higher + 1), m = how many lanes it spans; class down (same lane),
+         ltr or rtl. Its <b> is the links item from n−1 to n; none: drop the <b> and add aria-hidden="true".
+         Step: class "step chg" when where has paths, else "step". No stops: drop the stop span. -->
+    <li class="hop ltr" data-l="{{l}}" style="--s:{{s}};--e:{{e}};--n:{{m}};--r:{{r-1}}"><span class="w" aria-hidden="true"><i></i></span><b>{{label}}</b></li>
+    <li class="step chg" id="flow-{{n}}" data-l="{{l}}" style="--c:{{l}};--r:{{r}}">
+      <span class="ln">{{lane}}</span> <b class="nm"><i>{{n}}</i>{{name}}</b>
+      <span class="does">{{does}}</span>
+      <span class="stop">✕ Stops {{stops}}</span>
+      <span class="where">
+        <!-- COPY flow-pill: one per where item, its file name with the path in title: a link to the first
+             key diff with that path, else a span. -->
+        <a class="pill" href="#diff-{{id}}" title="{{path}}">{{file}}</a>
+        <!-- END flow-pill -->
+      </span>
+    </li>
+    <!-- END flow-step -->
+  </ol>
 </section>
 
 <section data-ss-section="diffs">

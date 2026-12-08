@@ -181,6 +181,36 @@ const kd = (tpl, d) => {
   page = page.slice(0, b.at) + ordered.map(([k, x]) => (k === "d" ? kd(b.tpl, x) : rep(ph.tpl, "{{part}}", E(x)))).join("\n") + page.slice(b.end);
 }
 
+// End to end: lanes, then each step with the arrow in from the one before it.
+{
+  const { lanes, steps, links } = r.flow;
+  const L = (s) => { const i = lanes.indexOf(s.lane); if (i < 0) die(`flow: step "${s.name}" has lane "${s.lane}", not one of flow.lanes`); return i + 1; };
+  for (const k of links) if (k.to !== k.from + 1 || k.to > steps.length) die(`flow: link ${k.from}→${k.to} must join a step to the next`);
+  page = fillIn(page, "flow-lane", lanes, (t, s, i) => rep(rep(t, "{{l}}", String(i + 1)), "{{lane}}", E(s)));
+  page = rep(rep(page, "--lanes:{{lanes}}", `--lanes:${lanes.length}`), "--rows:{{rows}}", `--rows:${2 * steps.length - 1}`);
+  page = fillIn(page, "flow-step", steps, (tpl, s, i) => {
+    const [hop, step] = tpl.split(/\n\s*(?=<li class="step)/);
+    const n = i + 1, l = L(s), p = i && L(steps[i - 1]);
+    let h = "";
+    if (i) {
+      const label = links.find((k) => k.to === n)?.label;
+      h = rep(rep(rep(rep(hop, "--s:{{s}}", `--s:${Math.min(p, l)}`), "--e:{{e}}", `--e:${Math.max(p, l) + 1}`), "--n:{{m}}", `--n:${Math.abs(p - l) + 1}`), "--r:{{r-1}}", `--r:${2 * n - 1}`);
+      h = rep(h, "hop ltr", `hop ${p === l ? "down" : p < l ? "ltr" : "rtl"}`);
+      h = label ? rep(h, "{{label}}", E(label)) : rep(rep(h, "<b>{{label}}</b>", ""), 'class="hop', 'aria-hidden="true" class="hop');
+      h = rep(h, "{{l}}", String(l)) + "\n    ";
+    }
+    let t = rep(rep(rep(step, "--r:{{r}}", `--r:${2 * n}`), "{{l}}", String(l)), "{{n}}", String(n));
+    t = rep(rep(rep(t, "{{lane}}", E(s.lane)), "{{name}}", E(s.name)), "{{does}}", E(s.does));
+    t = s.stops ? rep(t, "{{stops}}", E(s.stops)) : sub(t, /\s*<span class="stop">.*?<\/span>/, "");
+    if (!s.where.length) return h + sub(rep(t, "step chg", "step"), /\s*<span class="where">.*?<!-- END flow-pill -->\s*<\/span>/s, "");
+    return h + fillIn(t, "flow-pill", s.where, (x, w) => {
+      const d = diffs.find((k) => k.path === w), f = E(w.slice(w.lastIndexOf("/") + 1));
+      return d ? rep(rep(rep(x, "{{id}}", E(d.id)), "{{path}}", E(w)), "{{file}}", f) : `<span class="pill" title="${E(w)}">${f}</span>`;
+    });
+  });
+  page = rep(page, "{{flow.title}}", E(r.flow.title));
+}
+
 const stds = [...r.standards].sort(by((s) => [s.result !== "flag"]));
 page = fillIn(page, "standard", stds, (tpl, s, i) => {
   let t = rep(rep(rep(tpl, "{{n}}", String(i + 1)), "{{rule}}", E(s.rule)), "{{note}}", E(s.note));

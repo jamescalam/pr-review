@@ -21,6 +21,7 @@ With no shell, copy `page.html` to a new folder as `index.html` and fill it by h
 | Four numbers | `numbers` | Each tile is a link, as page.html has them. Lines with thousands commas (`+45,732`). The decision tile counts the open decisions and links the first: `kpi bad` when over 0, else `kpi good` and `#findings`. Missing: "not run" |
 | Tally | `choices`, `decisions` | In the decision box: "3 of 12 decided ↓", linking the first open item. Nothing needs you: delete it |
 | Story | `story` | As written |
+| End to end | `flow` | See 2b. Right after the story, always |
 | Before and after | `diagram` | Optional: no `diagram`, delete the box. Write the `aria-label` as one plain sentence |
 | File map | `files`, `key_diffs`, `findings` | See 2 |
 | Split it | `split` | Optional: no `split`, delete it. One `split-part` per part, its paths each in `<code>` |
@@ -41,6 +42,19 @@ With no shell, copy `page.html` to a new folder as `index.html` and fill it by h
   its first other finding, "Change ↓" to its first key diff.
 - The caption: "the 9 files this review points at, of 61", or "the 8 with the most lines changed, of 61",
   or "all 3 files".
+
+## 2b. End to end: how the change runs
+
+`flow` draws the run the PR changes as swimlanes, so a reader sees where each change sits before reading any diff.
+fill.mjs does all of it; by hand, follow the comments in the `flow-step` block.
+
+- One `lane` per system the run crosses, left to right, 4 at most: "Your browser", "The server", "The database".
+- `steps` in the order a run goes, 12 at most, each joined to the next by an arrow. Keep a step the PR leaves alone
+  only when the reader needs it to follow the run; its `where` is empty, and it is drawn without its lane's border.
+- `name` in 2-5 words, `does` one sentence of 15 words at most (with the lane and `name`, 20 at most), `stops` a condition ("if the space is archived").
+  Plain words: code names go only in `where`, which shows each file's name as a pill linking to its key diff.
+- `links` puts a word on an arrow, `from` a step's number and `to` the next: what crosses ("a webhook", "task call").
+- On a phone it is one column, each step naming its lane.
 
 ## 3. Key diffs: every one, no cap
 

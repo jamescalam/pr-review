@@ -29,6 +29,7 @@ Everything a run finds goes into one `review.json` ([review.schema.json](review.
    - A live secret in the diff: hold everything, tell the person where it is so they can revoke it, and post nothing until they say ([rules.md](rules.md)).
    - Verdict: `hold` if a finding needs the person's judgement, else `fix` if any finding is blocking, else `merge`.
    - Words for the page: `headline` 60 characters at most (about 8 words); `story` 60 words at most, each sentence 25 or fewer; `headline`, `part` and each key diff's `title` in plain words, no file, function or class names.
+   - `flow`: the run the PR changes, end to end, as lanes and numbered steps ([page.md](page.md#2b-end-to-end-how-the-change-runs)). Plain words; file paths only in `where`.
    - Each blocking finding: `choices`, one plain question and 2 or 3 ways forward, `pick` the one you'd choose. A `needs_you` key diff gets `choices` only when it asks something no finding inside it asks: one question, asked once.
    - Each key diff: `context` first says what the code is, when it runs and who calls it, so a reader new to the file can follow. Pin each note to its `line` in the patch; `null` only for a note about the change as a whole.
    - Re-read the PR's head and base SHAs. Moved: go back to step 1.
